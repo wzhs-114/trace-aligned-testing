@@ -23,6 +23,44 @@ python skills/trace-aligned-testing/scripts/align.py examples/hitch/clock.json e
 
 30 秒录像里，**优先看这 4.22 秒**。这只说明日志提示哪些位置值得看。画面有没有卡住，还得看录像。要判断卡顿是否由录屏引起，还要拿只开采样器的同路线对照。[查看原始示例](examples/hitch)，或在命令末尾加 `--json` 获取每条事件、风险提示及原始记录号。
 
+## 试试多源复盘
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py review examples/joined
+```
+
+[这份合成记录](examples/joined)有一段预热、10 秒正式测量和一段收尾。默认会列出两个窗口，共 **1.660 秒**。第二段里，USB 移除通知出现在估算录像时间 7.340 秒，75 毫秒慢帧的呈现调用在 7.400 秒，设备在 7.700 秒再次出现。加 `--json` 可以定位到 `process.csv` 第 8–10 条记录。
+
+这足以决定回看哪一段。要验证设备断开有没有导致卡顿，仍需对照。这个示例只提供采样表和模拟时钟，所以会出现“录像未核实”和“时长未知”两条提示。
+
+### 手柄漏读和 USB 掉线怎么区分？
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py review examples/controller
+python skills/trace-aligned-testing/scripts/capture.py controller examples/controller --window-ms 24
+```
+
+[这段合成输入](examples/controller)里，相邻两次主机读取隔了 **40 毫秒**。恢复时圆圈键已经按下，无法确定按下时刻，所以程序只计入另外两次能确认的按键。USB 观察期间没有收到移除通知。第二条命令还能检查按键附近的触觉块。这里没有录像时钟，报告只给采样时间。
+
+## 只开这次用得上的采集器
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py doctor
+python skills/trace-aligned-testing/scripts/capture.py record --help
+```
+
+`doctor` 检查本机可用接口，不启动采集。`record` 只加载 `--collect` 选中的模块。可以只看进程，也可以让多个采集器共用一次启停。录像、手柄输入和系统级跟踪需要明确授权，缺失的依赖不会自动安装。
+
+| 想弄清什么 | 可选模块 | 需要注意 |
+| --- | --- | --- |
+| 是游戏提交帧慢，还是录制掉帧？ | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x 采指定进程。进程统计包括 CPU、内存、I/O 和可用的 GPU 计数器。 |
+| 是否存在持续升温或降频？ | [hardware](skills/trace-aligned-testing/references/windows-metrics.md) | 只读已运行的 MSI Afterburner。传感器刷新速度和帧率不同。 |
+| 按键漏读、手柄掉线还是触觉异常？ | [gamepad + usb](skills/trace-aligned-testing/references/controller.md) | 有线 DualSense / Edge 输入需要 `hidapi`。插拔通知可独立采集。已有触觉块可离线复盘。 |
+| 需要分析 USB 传输、线程等待或文件访问？ | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | 两种 ETW 追踪都覆盖整机。ProcMon 使用已筛选的 CSV 导出。 |
+| 需要看见或听见那个瞬间？ | [obs](skills/trace-aligned-testing/references/obs.md) | 连接本机已运行的 OBS，要求 obs-websocket 5.5+ 和可选包 `websockets>=15`。已有录制不接管。 |
+
+实机接口以 Windows 为主。请先看[执行与恢复说明](skills/trace-aligned-testing/references/runner.md)。开始测试时等到 `Ready`，结束后保留原始记录和 `session.json`。首次复盘生成 `review.json`，以后可以调整阈值重新计算。运行目录、真实录像和原始 ETL 请保留在本地。
+
 ## 安装
 
 在 Codex 里把这句话交给内置安装技能。
@@ -41,13 +79,13 @@ $skill-installer install https://github.com/wzhs-114/trace-aligned-testing/tree/
 
 > **给项目接联录时**　用 $trace-aligned-testing 把现有手柄采样器和 OBS 接成一次启停。中途掉线保留已经采到的信号，先别真的开录。
 
-技能指导智能体复用项目里的录制与采样接口。附带的[命令行工具](skills/trace-aligned-testing/scripts/align.py)只做离线对时，读入时钟文件和 CSV 后将结果打印到终端。它不联网、不需要 OBS 密码，也不会启动录制或改动原件。
+也可以独立复用项目里的采样接口。附带的[命令行工具](skills/trace-aligned-testing/scripts/align.py)只做离线对时，读入时钟文件和 CSV 后将结果打印到终端。它不联网、不需要 OBS 密码，也不会启动录制或改动原件。
 
 如果项目已有 OBS 状态接口，可选用 [AnchorLog](skills/trace-aligned-testing/scripts/anchors.py) 给每次查询记录时钟中点、录制时长和往返时间。由原项目负责连接、启停和识别分段，[接入示例](skills/trace-aligned-testing/references/capture.md#optional-python-adapter)可以直接参考。
 
 ## 换成自己的数据
 
-每段录像都要有自己的时间锚点，事件与锚点要使用同一个单调时钟原点。支持已有的 `sync.json`、`recording.json` 或按约定整理的时钟 CSV。第二个例子用微秒记录按键，特意放进了早于录像和晚于片尾的事件。
+每段录像都要有自己的时间锚点，事件与锚点要使用同一个单调时钟原点。支持已有的 `sync.json`、`recording.json` 或按约定整理的时钟 CSV。下面的例子用微秒记录按键，特意放进了早于录像和晚于片尾的事件。
 
 ```sh
 python skills/trace-aligned-testing/scripts/align.py examples/input/clock.csv examples/input/presses.csv --time-col pad_us --unit us --label-col button --duration-s 6
@@ -64,5 +102,7 @@ python skills/trace-aligned-testing/scripts/align.py examples/input/clock.csv ex
 ```sh
 python -B -m unittest discover -s tests -v
 ```
+
+想验证 Windows 实际采集链路，可以按[复测说明](docs/windows-validation.md)运行 `python -I -B tests/windows_smoke.py --out runs/warp-01`。它创建一个隐藏的图形测试进程，周期性制造慢帧，用真实的 PresentMon 和进程计数器采样，再对比首次报告与离线复算结果。可选的模拟 OBS 和 USB 连接监听彼此独立，无需启动游戏或录制桌面。
 
 采用 [MIT 许可](LICENSE)。反馈问题时建议只附最小合成时钟和几条示例事件，真实录像、私人窗口标题和凭据请留在本地。

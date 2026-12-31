@@ -13,6 +13,17 @@ artifacts/
 *.wav
 *.flac
 *.pcap*
+*.etl
+*.etl.*
+*.pml
+*.pmc
+*.blg
+*.hml
+*.evtx
+*.dmp
+*.part
+*.exe
+*.dll
 *.log
 *.sqlite*
 *.db

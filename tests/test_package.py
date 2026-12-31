@@ -1,5 +1,6 @@
 """Keep the installable directory portable and the published examples executable."""
 
+import json
 import os
 import re
 import shlex
@@ -68,6 +69,61 @@ class DistributionTests(unittest.TestCase):
         self.assertIn("4.22", "".join(root.itertext()))
         for element in root.iter():
             self.assertNotIn(element.tag.split("}")[-1], {"script", "image", "foreignObject"})
+
+    def test_new_command_line_works_without_site_packages_or_hardware(self):
+        # No optional dependencies, path outside the source tree, no machine access.
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "detached"
+            shutil.copytree(PACKAGE, fresh)
+            command = [sys.executable, "-I", "-B", "-S", str(fresh / "scripts" / "capture.py")]
+            fixture = ROOT / "examples" / "joined"
+            opts = dict(cwd=tmp, capture_output=True, text=True, encoding="utf-8", timeout=10,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            run = subprocess.run(command + ["review", str(fixture), "--json"], **opts)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data = json.loads(run.stdout)
+            self.assertEqual(data["timebase"], "estimated_video")
+            self.assertEqual(data["events"], 5)
+            self.assertEqual(data["review_s"], 1.66)
+            self.assertEqual(len(data["windows"]), 2)
+            second = data["windows"][1]
+            self.assertEqual([e["at_s"] for e in second["events"]], [7.34, 7.4, 7.7])
+            self.assertEqual(second["context"]["process.csv"]["first_record"], 8)
+            self.assertEqual(second["context"]["process.csv"]["last_record"], 10)
+            self.assertIn("video_unverified", data["warnings"])
+            self.assertEqual(list(Path(tmp).iterdir()), [fresh])
+
+    def test_each_collector_stays_lazy_until_selected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = ("import sys; sys.path.insert(0,sys.argv[1]); import capture; capture.parser(); "
+                     "print([k for k in sys.modules if k.startswith('collectors.') or "
+                     "k in {'hid','websockets','win32api'}])")
+            result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", probe,
+                                     str(PACKAGE / "scripts")], cwd=tmp, capture_output=True,
+                                    text=True, timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "[]")
+
+    def test_gamepad_example_has_the_same_gap_in_both_reports(self):
+        fixture = ROOT / "examples/controller"
+        def invoke(command, *args):
+            return json.loads(subprocess.check_output(
+                [sys.executable, "-I", "-B", "-S", PACKAGE / "scripts/capture.py", command, fixture, *args],
+                timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+
+        pad = invoke("controller", "--window-ms", "24")
+        combined = invoke("review", "--json")
+        self.assertEqual([e["button"] for e in pad["events"]], ["cross", "square"])
+        self.assertIsNone(pad["video_candidates"])
+        self.assertEqual(pad["events"][0]["nearby_haptics"]["max_left_peak"], 0.4)
+        self.assertEqual(pad["events"][1]["nearby_haptics"]["max_right_peak"], 0.2)
+        self.assertEqual(combined["timebase"], "session")
+        events = [e for w in combined["windows"] for e in w["events"]]
+        self.assertEqual([e["kind"] for e in events], ["button", "report_gap", "button"])
+        self.assertEqual([events[i]["input_record"] for i in (0, 2)], [3, 7])
+        self.assertEqual(events[1]["record"], pad["report_gaps"][0]["input_record"])
+        self.assertEqual(events[1]["host_interval_us"], 40000)
+        self.assertNotIn("presses_reconstructed_from_input", combined["warnings"])
 
 
 if __name__ == "__main__":

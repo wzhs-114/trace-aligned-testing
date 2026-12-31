@@ -1,0 +1,8 @@
+t_us,frame_ms,pid,swap_chain,raw_record,frame_clock
+1400000,132.0,42,0x1,2,present
+2100000,16.2,42,0x1,3,present
+3900000,84.2,42,0x1,4,present
+4200000,51.1,42,0x1,5,present
+7000000,16.3,42,0x1,6,present
+8400000,75.0,42,0x1,7,present
+12100000,100.0,42,0x1,8,present

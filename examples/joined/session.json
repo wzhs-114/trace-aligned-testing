@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "state": "complete",
+  "example": "Synthetic timestamps and counters. No recording is included.",
+  "measurement": {"start_us": 2000000, "end_us": 12000000},
+  "selection": {"frame_ms": 50, "before": 0.25, "after": 0.25, "cpu_at_least": null},
+  "target_pid": 42,
+  "requested": ["frames", "process", "usb", "obs"],
+  "collectors": {
+    "frames": {"state": "stopped", "samples": 7, "frame_clock": "present"},
+    "process": {"state": "stopped", "samples": 9},
+    "usb": {"state": "stopped", "samples": 5},
+    "obs": {"state": "stopped", "samples": 3}
+  },
+  "warnings": []
+}

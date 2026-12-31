@@ -1,0 +1,6 @@
+t_us,event,device,vid_pid
+400,watch_start,,
+400,initial,usb-1,
+8340000,removed,usb-1,
+8700000,arrived,usb-1,
+12200000,watch_stop,,
