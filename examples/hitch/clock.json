@@ -1,0 +1,9 @@
+{
+  "duration_s": 30.0,
+  "clock": [
+    {"mid_us": 1510000, "obs_ms": 0, "rtt_us": 700},
+    {"mid_us": 2250000, "obs_ms": 250, "rtt_us": 1200},
+    {"mid_us": 16999000, "obs_ms": 15000, "rtt_us": 800},
+    {"mid_us": 31751000, "obs_ms": 29750, "rtt_us": 1600}
+  ]
+}

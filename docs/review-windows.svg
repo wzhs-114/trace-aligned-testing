@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="title desc">
+  <title id="title">Three slow frame samples, two playback windows</title>
+  <desc id="desc">Seven synthetic samples plotted over 30 seconds of video. Three exceed the selected 50 ms cutoff. Looking one second either side gives 7.40–9.62 and 17.25–19.25 seconds, totaling 4.22 seconds.</desc>
+  <style>
+    text {font-family: 'Segoe UI', 'DejaVu Sans', Arial, sans-serif; fill: #ebf1f8}
+    .dim {fill:#a3b6c9}
+    .mono {font-family: 'Consolas','DejaVu Sans Mono',monospace}
+    .teal {fill:#74ecce}
+    .gold {fill:#ffbf6c}
+    .grid {stroke:#27384a; stroke-width:1}
+    .stem {stroke:#7796b5; stroke-width:4}
+    .bar {stroke:#ffbf6c; stroke-width:4}
+  </style>
+  <rect width="1200" height="460" rx="22" fill="#0e1927"/>
+  <g transform="translate(42 32)">
+    <rect x="0" y="4" width="25" height="16" rx="3" fill="none" stroke="#74ecce" stroke-width="2"/>
+    <path d="M4 12h4l2-4 4 8 2-4h5" stroke="#74ecce" stroke-width="2" fill="none"/>
+    <text x="38" y="17" class="teal mono" font-size="15" letter-spacing="2">SYNTHETIC EXAMPLE</text>
+    <text x="0" y="63" font-weight="600" font-size="32">Three slow frames, two places to look</text>
+  </g>
+  <g text-anchor="end">
+    <text x="1156" y="58" class="teal" font-size="34" font-weight="600">4.22 s</text>
+    <text x="1156" y="88" class="dim" font-size="17">to review in a 30 s recording</text>
+  </g>
+  <path d="M42 116H1158" class="grid"/>
+  <g font-size="16">
+    <text x="42" y="148" class="dim">Frame time</text>
+    <text x="42" y="171" class="dim">in ms</text>
+    <text x="42" y="214" class="gold">50 ms</text>
+    <text x="42" y="270" class="dim">0</text>
+    <path d="M164 154V336 M324 154V336 M484 154V336 M644 154V336 M804 154V336 M964 154V336 M1124 154V336 M164 264H1124" class="grid"/>
+    <path d="M164 209H1124" stroke="#be8c54" stroke-width="1.5" stroke-dasharray="5 7"/>
+    <rect x="400.8" y="144" width="71.04" height="176" fill="#74ecce" opacity=".085"/>
+    <rect x="716" y="144" width="64" height="176" fill="#74ecce" opacity=".085"/>
+    <path d="M183.2 264V245.63 M298.4 264V245.41 M452 264V247.06 M965.6 264V245.52" class="stem"/>
+    <g fill="#98b4d0">
+      <circle cx="183.2" cy="245.63" r="4"/><circle cx="298.4" cy="245.41" r="4"/>
+      <circle cx="452" cy="247.06" r="4"/><circle cx="965.6" cy="245.52" r="4"/>
+    </g>
+    <path d="M432.8 264V171.38 M439.84 264V207.13 M748 264V183.7" class="bar"/>
+    <g fill="#ffbf6c">
+      <circle cx="432.8" cy="171.38" r="5"/><circle cx="439.84" cy="207.13" r="5"/><circle cx="748" cy="183.7" r="5"/>
+    </g>
+    <g class="mono" font-size="17">
+      <text x="433" y="157" text-anchor="middle" class="gold">84.2</text>
+      <text x="468" y="195" class="gold">51.7</text>
+      <text x="748" y="167" text-anchor="middle" class="gold">73.0</text>
+    </g>
+    <text x="42" y="310" class="dim">Review</text>
+    <rect x="164" y="289" width="960" height="31" rx="5" fill="#22364b"/>
+    <rect x="400.8" y="289" width="71.04" height="31" rx="4" fill="#74ecce"/>
+    <rect x="716" y="289" width="64" height="31" rx="4" fill="#74ecce"/>
+    <g text-anchor="middle" font-weight="700">
+      <text x="436.32" y="310" style="fill:#0c2830">01</text>
+      <text x="748" y="310" style="fill:#0c2830">02</text>
+    </g>
+    <text x="42" y="358" class="dim">Video time</text>
+    <g text-anchor="middle">
+      <text x="164" y="358" class="dim">0 s</text><text x="324" y="358" class="dim">5 s</text>
+      <text x="484" y="358" class="dim">10 s</text><text x="644" y="358" class="dim">15 s</text>
+      <text x="804" y="358" class="dim">20 s</text><text x="964" y="358" class="dim">25 s</text>
+      <text x="1124" y="358" class="dim">30 s</text>
+    </g>
+  </g>
+  <path d="M42 386H1158" class="grid"/>
+  <g font-size="18">
+    <text x="42" y="429" class="teal mono">01</text>
+    <text x="82" y="429" font-weight="600">7.40 – 9.62 s</text>
+    <text x="318" y="429" class="teal mono">02</text>
+    <text x="358" y="429" font-weight="600">17.25 – 19.25 s</text>
+    <text x="1156" y="429" text-anchor="end" class="dim">One second of context on each side</text>
+  </g>
+</svg>

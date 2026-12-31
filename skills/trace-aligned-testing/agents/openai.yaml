@@ -1,0 +1,4 @@
+interface:
+  display_name: "Trace-Aligned Testing"
+  short_description: "Align OBS recordings with test logs and review key moments"
+  default_prompt: "Use $trace-aligned-testing to align my recording and test logs, identify the shortest useful review windows, and explain what the evidence supports."

@@ -1,0 +1,7 @@
+pad_us,button
+200000,setup
+400000,confirm
+2490000,trigger
+2570000,trigger
+6350000,back
+6600000,cleanup
