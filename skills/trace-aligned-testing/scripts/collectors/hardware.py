@@ -1,13 +1,13 @@
-"""Read a running MSI Afterburner monitor. Never create a mapping or set controls."""
+"""Prefer RTSS, fall back to Afterburner at preflight, then pin one source."""
 
 from __future__ import annotations
 
 import csv
-import ctypes as ct
 import math
-import os
 import struct
 import time
+
+from core.winmon import read_view
 
 FIELDS = ("t_us", "sample_us", "poll_age_s", "gpu_index", "slot", "metric", "unit", "value")
 _HEADER = struct.Struct("<8I")
@@ -73,57 +73,80 @@ def _decode(data, now_s):
 
 
 def _read(name="MAHMSharedMemory"):
-    """Ask Windows for each exact view size, so a corrupt length cannot overread it."""
-    if os.name != "nt":
-        raise RuntimeError("MSI Afterburner monitoring requires Windows")
-    kernel = ct.WinDLL("kernel32.dll", use_last_error=True)
-    ptr, u32 = ct.c_void_p, ct.c_uint32
-    kernel.OpenFileMappingW.argtypes = [u32, ct.c_int, ct.c_wchar_p]
-    kernel.OpenFileMappingW.restype = ptr
-    kernel.MapViewOfFile.argtypes = [ptr, u32, u32, u32, ct.c_size_t]
-    kernel.MapViewOfFile.restype = ptr
-    kernel.UnmapViewOfFile.argtypes = [ptr]
-    kernel.CloseHandle.argtypes = [ptr]
-    read_only = 4  # FILE_MAP_READ
-    handle = kernel.OpenFileMappingW(read_only, 0, name)
-    if not handle:
-        raise RuntimeError("MAHM unavailable. Check that Afterburner monitoring is active")
+    def extent(data):
+        head, count, stride, _ = _header(data)
+        return head + count * stride
 
-    def copy(size):
-        address = kernel.MapViewOfFile(handle, read_only, 0, 0, size)
-        if not address:
-            raise RuntimeError("Cannot map the requested MAHM range")
-        try:
-            return ct.string_at(address, size)
-        finally:
-            kernel.UnmapViewOfFile(address)
-
-    try:
+    with read_view(name, _HEADER.size, extent) as (copy, size):
         for _ in range(3):
-            header = copy(_HEADER.size)
-            head, count, stride, _ = _header(header)
-            data = copy(head + count * stride)
-            if header == data[:_HEADER.size] == copy(_HEADER.size):
+            header = copy(0, _HEADER.size)
+            data = copy(0, size)
+            if header == data[:_HEADER.size] == copy(0, _HEADER.size):
                 return data
-        raise RuntimeError("MAHM layout or poll changed during read")
-    finally:
-        kernel.CloseHandle(handle)
+    raise RuntimeError("MAHM layout or poll changed during read")
+
+
+def _afterburner():
+    return _decode(_read(), time.time())
+
+
+def _usable(rows, options):
+    valid = [row[2] for row in rows if row[-1] is not None]
+    if not valid:
+        raise ValueError("No valid hardware samples")
+    if set(options.get("hardware_require") or ()) - set(valid):
+        raise ValueError("Required metric unavailable. Valid: " + ", ".join(sorted(set(valid))))
+    return valid
 
 
 def doctor(options):
-    try:
-        _, readings = _decode(_read(), time.time())
-    except (ValueError, RuntimeError, OSError) as error:
-        return {"available": False, "detail": str(error)}
-    valid = sum(row[-1] is not None for row in readings)
-    return {"available": bool(valid), "detail": "Read-only MAHM v2 snapshot",
-            "sensors": len(readings), "valid": valid}
+    source = options.get("hardware_source", "auto")
+    checks = ("rtss", "afterburner") if source == "auto" else (source,)
+    errors = []
+    for name in checks:
+        try:
+            if name == "rtss":
+                from .rtss import Reader
+
+                _, rows = Reader(options).read()
+                detail = "Read-only RTSS OverlayEditor HAL snapshot"
+            elif name == "afterburner":
+                _, rows = _afterburner()
+                detail = "Read-only Afterburner MAHM v2 snapshot"
+            else:
+                raise ValueError("Unknown hardware source")
+            valid = _usable(rows, options)
+            result = {"available": True, "source": name, "detail": detail,
+                      "sensors": len(rows), "valid": len(valid), "metrics": sorted(set(valid))}
+            if errors:
+                result["fallback"] = errors[0]
+            return result
+        except (OSError, ValueError, RuntimeError) as exc:
+            reason = "Cannot read local monitor files" if isinstance(exc, OSError) else str(exc)
+            errors.append(f"{name}: {reason}")
+    return {"available": False, "detail": " / ".join(errors)}
 
 
 def run(ctx):
     interval = float(ctx.options.get("interval", 0.5))
     if not math.isfinite(interval) or interval <= 0:
         raise ValueError("Expected a positive sampling interval")
+    source = ctx.options.get("hardware_source", "auto")
+    if source == "auto":
+        probe = doctor(ctx.options)
+        if not probe["available"]:
+            raise RuntimeError(probe["detail"])
+        source = probe["source"]
+    if source == "rtss":
+        from .rtss import Reader
+
+        reader = Reader(ctx.options)
+        read = reader.read
+    elif source == "afterburner":
+        read = _afterburner
+    else:
+        raise ValueError("Unknown hardware source")
+
     path = ctx.root / "hardware.csv"
     count = polls = missing = 0
     with path.open("x", encoding="utf-8", newline="") as stream:
@@ -131,12 +154,18 @@ def run(ctx):
         writer.writerow(FIELDS)
         while not ctx.stop.is_set():
             start = ctx.elapsed_us()
-            data = _read()
+            try:
+                age, rows = read()
+                if not polls:
+                    _usable(rows, ctx.options)
+            except (OSError, ValueError, RuntimeError):
+                ctx.warn("hardware_source_unavailable")
+                raise
             end = ctx.elapsed_us()
-            age, rows = _decode(data, time.time())
             signature = [row[:-1] for row in rows]
             if polls and signature != layout:
-                raise RuntimeError("MAHM sensor selection changed. Start a new segment")
+                ctx.warn("hardware_layout_changed")
+                raise RuntimeError("Hardware sensor selection changed. Start a new segment")
             layout = signature
             for row in rows:
                 writer.writerow(((start + end) // 2, end - start, age, *row))
@@ -146,10 +175,10 @@ def run(ctx):
             polls += 1
             stream.flush()
             if polls == 1:
-                if missing == count:
-                    raise RuntimeError("No usable MAHM readings")
                 ctx.ready()
             ctx.stop.wait(max(0, interval - (ctx.elapsed_us() - start) / 1e6))
+    if source == "rtss" and not reader.refreshed:
+        ctx.warn("rtss_refresh_unconfirmed")
     if missing:
         ctx.warn("hardware_metrics_incomplete")
-    return {"files": [path.name], "samples": count, "polls": polls, "missing": missing}
+    return {"files": [path.name], "source": source, "samples": count, "polls": polls, "missing": missing}

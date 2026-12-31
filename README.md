@@ -64,13 +64,24 @@ python skills/trace-aligned-testing/scripts/capture.py record --help
 | Question | Sources | Requirements and scope |
 | --- | --- | --- |
 | Slow game frames or a recording hitch? | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x for one rendering PID. CPU, memory, I/O and available GPU counters for the same process. |
-| Heat, clocks or power over time? | [hardware](skills/trace-aligned-testing/references/windows-metrics.md) | Read-only MSI Afterburner monitoring. Sensor cadence can be much slower than frames. |
+| Heat, clocks or power over time? | [hardware](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors) | Read the current RTSS panel first. Check a running MSI Afterburner if preflight cannot find the requested readings. Sensor cadence can be much slower than frames. |
 | Missed button, disconnect or haptic issue? | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | Wired DualSense / Edge input with `hidapi`. USB notices are independent. Optional HapticTrace integration reads left and right feedback levels. |
 | Which audio session carried signal? | [audio](skills/trace-aligned-testing/references/audio.md) | Inspect peak, volume and mute per target session. Optional game profiles distinguish the main process and its web audio service. |
 | USB transfers, thread waits or file operations? | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | Both ETW modes are system-wide. The ProcMon adapter takes a filtered CSV export. |
 | What was visible or audible? | [obs](skills/trace-aligned-testing/references/obs.md) | A running local OBS with obs-websocket 5.5+ and optional `websockets>=15`. Existing recordings are left alone. |
 
 Live capture primarily targets Windows. Read the [runner guide](skills/trace-aligned-testing/references/runner.md) before recording. Wait for `Ready`. Keep the raw signals and `session.json`. The first pass writes `review.json` and later reviews can use different thresholds. Keep run folders, real media and raw ETL files private.
+
+### Can RTSS alone log GPU temperature?
+
+Yes, when its running OverlayEditor panel publishes a recognized temperature reading. Check the machine first. Capture uses a single source for the entire segment.
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c
+python skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-require gpu_temp_c --duration 15 --out runs/thermal-01
+```
+
+Check `source`, `metrics` and any `fallback` reason. Add `--hardware-source rtss` to both commands to insist on RTSS. The bundled PresentMon console has its own availability check. The skill ships no monitors, drivers or layouts and never launches or configures them. See the [setup checks and upstream downloads](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors).
 
 ## Install the skill
 

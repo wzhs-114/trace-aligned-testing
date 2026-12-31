@@ -38,6 +38,11 @@ def _sources(parser, mandatory):
     parser.add_argument("--audio-profile", choices=("pid", "arknights", "endfield"), default="pid",
                         help="target alone, or include its verified Qt audio service")
     parser.add_argument("--presentmon", help="absolute path to a trusted PresentMon 2.x console")
+    parser.add_argument("--hardware-source", choices=("auto", "rtss", "afterburner"), default="auto",
+                        help="prefer the current RTSS overlay, then try Afterburner before starting")
+    parser.add_argument("--hardware-require", action="append", metavar="METRIC",
+                        help="require a valid hardware metric at startup, repeat for additional metrics")
+    parser.add_argument("--rtss-root", type=Path, help="absolute local RTSS installation folder for hardware")
     parser.add_argument("--usb-id", help="VID:PID for usb/gamepad only, unavailable with system-wide usbtrace")
     parser.add_argument("--wpr-profiles", default="CPU",
                         help="built-in profiles, e.g. CPU,GPU or CPU.verbose,DiskIO")

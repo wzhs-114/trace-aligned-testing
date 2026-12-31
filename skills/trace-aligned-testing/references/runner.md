@@ -18,7 +18,7 @@ python scripts/capture.py review runs/map-01 --frame-ms 40 --before 0.5 --after 
 | --- | --- | --- |
 | `process` | CPU, memory, process I/O, GPU 3D and video memory | Windows, one PID. `--no-gpu` skips PDH. [Metrics](windows-metrics.md) |
 | `frames` | Per-frame application timing | Windows, one rendering PID, trusted PresentMon 2.x. [Frames](frames.md) |
-| `hardware` | Temperatures, frequencies, power and device load | Windows, already-running Afterburner with active sensors. [Metrics](windows-metrics.md) |
+| `hardware` | Temperatures, frequencies, power and device load | Windows. Prefer a running RTSS OverlayEditor panel, then Afterburner at preflight. Use [required metrics](windows-metrics.md#hardware-sensors) for the question. |
 | `usb` | Arrival/removal and initial device presence | Windows notification API. `--usb-id` can narrow to a product. [Connections](controller.md) |
 | `gamepad` | Button edges, sticks and triggers | One supported wired gamepad, optional `hidapi`, `--allow-gamepad`. [Input](controller.md) |
 | `haptics` | DualSense feedback levels | Verified [HapticTrace engine](optional-tools.md), compatible playback endpoint, `--allow-haptics`. [Feedback](controller.md#live-feedback-via-haptictrace) |

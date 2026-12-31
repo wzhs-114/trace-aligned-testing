@@ -23,14 +23,28 @@ GPU sampling uses Windows PDH with the PID in the counter paths. Driver support 
 
 ## Hardware sensors
 
-On Windows with MSI Afterburner monitoring already active, `hardware` opens the MAHM v2 shared mapping with read access only. It never launches a program, changes clocks or modifies monitoring settings. See [MSI's monitoring guide](https://www.msi.com/support/technical_details/VGA_MSI_Utility_AfterBurner). The field layout is documented in the local SDK's `Include/MAHMSharedMemory.h`. No SDK files are required in the skill.
+Run a single read-only check from the installed skill directory. Choose the metric that answers the user's question. For GPU throttling, for example, require temperature and clock speed together.
 
-`hardware.csv` uses a long table. Multiple sensors can share one `t_us`. Filter by **metric, gpu_index and slot** before thresholding `value`, otherwise units may be mixed. An empty GPU index means a global source. Slot numbers distinguish repeated sources such as per-core CPU readings and are local to one stable monitor configuration.
+```sh
+python scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c --hardware-require gpu_clock_mhz
+python scripts/capture.py record --collect hardware --hardware-require gpu_temp_c --hardware-require gpu_clock_mhz --duration 30 --out runs/heat-01
+```
 
-- Common metrics include `gpu_temp_c`, `gpu_memory_temp_c`, `gpu_load_percent`, `gpu_clock_mhz`, `gpu_power_w`, `cpu_temp_c` and `cpu_load_percent`. The exact set depends on the active monitor and units.
-- `unit` is a recognized unit. Unknown source IDs or units are skipped. Unavailable sentinel and non-finite readings leave `value` blank. No configurable labels, serial numbers or free-form device strings are exported.
-- `poll_age_s` is estimated from the monitor's whole-second wall clock. A faster reader may repeat the same underlying measurement. Use `t_us` for the observation time. Never assign a precise frame to a temperature reading.
-- A future poll, a poll older than ten seconds, a disappearing mapping or a changed sensor layout interrupts collection. Check monitor settings and use a fresh run. Device-wide readings do not attribute power or temperature to any individual process.
+### Decide from the result
+
+- **Usable** — Check `source`, `metrics` and any `fallback`. Default `auto` prefers the current RTSS OverlayEditor panel, then checks MSI Afterburner if needed. Without requirements one valid reading suffices. Repeat `--hardware-require` for each essential metric. Pin `--hardware-source rtss` or `--hardware-source afterburner` for a controlled comparison.
+- **Installed but unavailable** — Check whether the monitor is running, OverlayEditor is active and the saved panel actually displays the metric. The bundled PresentMon executable has an independent purpose. For a portable installation use `--rtss-root "C:\Tools\RTSS"` with the folder containing `Plugins\Client`.
+- **Unfamiliar layout** — Inspect the saved `OverlayEditor.cfg` and selected `.ovl` under `Plugins\Client\Overlays`. Match HAL source IDs, units and visible values. The reader handles direct numeric macros and simple aligned tables. Do not infer from layer positions, mixed providers, charts or custom formulas. Use an existing export with a known clock, or offer a temporary switch to a compatible panel such as `mini.ovl`. Get permission for changes and restore the original afterwards. If the metric remains unknown, report the gap.
+- **Missing software** — Prefer an existing working monitor. If installation is necessary, obtain approval and use [RTSS from Guru3D](https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/) or [Afterburner from MSI](https://www.msi.com/Landing/afterburner/graphics-cards). The skill supplies no vendor assets and never starts, installs or configures these tools.
+
+### Interpreting hardware.csv
+
+Check `sampling.hardware_source` in `session.json` and filter by **metric, gpu_index and slot**. A segment keeps one source. An interrupted feed needs a fresh segment. Zero is valid. A blank value is missing. Device readings cannot attribute heat or power to a single process.
+
+- RTSS reads displayed HAL values from shared memory v2.20+. The slot is the layout's Source number, GPU1 maps to index 0, and memory shown with `x/1024` is converted back to MB with display rounding. `poll_age_s` stays blank. `rtss_refresh_unconfirmed` means no global display update was observed during capture. Even an advancing display clock cannot date individual sensor readings.
+- Afterburner uses MAHM v2 entries. A global GPU index is blank. `poll_age_s` uses whole seconds and the reader rejects future polls or those older than ten seconds.
+
+Common keys include `cpu_temp_c`, `gpu_temp_c`, `gpu_power_w`, `gpu_clock_mhz`, `gpu_load_percent` and `gpu_memory_mb`. Check a short sample against the panel when identity or units are unclear. Use `t_us` for trends, not single-frame attribution.
 
 ## Reference points
 

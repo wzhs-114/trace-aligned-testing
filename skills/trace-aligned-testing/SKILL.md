@@ -16,7 +16,8 @@ Select signals that could change the conclusion. Read only the relevant guides. 
 | --- | --- |
 | Already have a capture folder? | `python scripts/capture.py review RUN`. For separate logs use [alignment](references/alignment.md). |
 | How should someone reproduce this? | [Capture plan and controls](references/capture.md). Give the operator a ready cue, a short action and a stop condition. |
-| Game hitch or regression? | [Frame intervals](references/frames.md) plus [target process](references/windows-metrics.md). Add sensor data for a thermal or power hypothesis. |
+| Game hitch or regression? | [Frame intervals](references/frames.md) plus [target process](references/windows-metrics.md). |
+| Heat, power or clock changes? | [Hardware sensors](references/windows-metrics.md#hardware-sensors). Require the relevant metric. Prefer RTSS, then a running Afterburner. |
 | USB or wired controller issue? | Consider [input and haptic levels](references/controller.md) and [connections and transfers](references/usb-trace.md). Distinguish report gaps from disconnections. Choose signals by device protocol and symptom. |
 | A muted app, web sound or suspect playback? | [Audio meters and offline exports](references/audio.md). Separate session activity, mixer state, captured sound and human hearing. |
 | Missing optional adapter? | [Check compatible sources and paths](references/optional-tools.md). Never install dependencies silently. |

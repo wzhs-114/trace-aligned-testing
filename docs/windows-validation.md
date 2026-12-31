@@ -60,6 +60,24 @@ python -I -B -S tests/provider_smoke.py --haptictrace "C:\Tools\HapticTrace" --a
 
 The test calls the external rear-channel decoder on three synthetic blocks in each supported format. Only the middle block has rear activity. It checks both levels and the timestamp after replay. It also exercises both game profiles on synthetic process relationships, including an unrelated Qt renderer. Nothing is installed, linked persistently or sent to an output device.
 
+## 6. Verify hardware source selection
+
+```sh
+python -I -B -S -m unittest discover -s tests -p "test_rtss.py"
+python -I -B -S skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c
+```
+
+The tests use synthetic layouts. Windows-specific tests allocate a private mapping under a unique name. The doctor command inspects existing monitors. Check the exact source and available metrics. If the machine has neither, an explicit check should fail without starting a monitor. A working PresentMon binary alone cannot answer a temperature question.
+
+For a live trial with an approved, already running OverlayEditor panel, compare its readings with the CSV during a short, stable interval. Keep the panel unchanged. The following forces RTSS so that a fallback cannot pass the trial.
+
+```sh
+python -I -B -S skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-source rtss --hardware-require gpu_temp_c --duration 5 --out runs/rtss-01
+python -I -B -S skills/trace-aligned-testing/scripts/capture.py review runs/rtss-01 --json
+```
+
+Check `sampling.hardware_source`, measurement bounds, multiple valid polls with the same slot, and the source's [unit and cadence limits](../skills/trace-aligned-testing/references/windows-metrics.md#interpreting-hardwarecsv). A hardware-only review can correctly contain no candidate windows. Check a separately authorized Afterburner setup with `--hardware-source afterburner` and a new output directory. Avoid attributing sensor accuracy to the isolated tests.
+
 ## Interpreting a failure
 
 | Observation | Check first |

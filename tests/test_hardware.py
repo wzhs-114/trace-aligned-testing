@@ -58,7 +58,7 @@ class HardwareTests(unittest.TestCase):
             self.assertIsNone(hardware._decode(data, 1200)[1][0][-1])
             with patch.object(hardware, "_read", return_value=data), patch.object(
                     hardware.time, "time", return_value=1200):
-                self.assertFalse(hardware.doctor({})["available"])
+                self.assertFalse(hardware.doctor({"hardware_source": "afterburner"})["available"])
 
     @unittest.skipUnless(os.name == "nt", "Windows file mappings")
     def test_temporary_windows_read_only_mapping(self):
@@ -77,7 +77,8 @@ class HardwareTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.ctx = SimpleNamespace(root=Path(tmp.name), ready=Mock(), stop=Mock(), warn=Mock(),
-                                   options={}, elapsed_us=itertools.count(1000, 10).__next__)
+                                   options={"hardware_source": "afterburner"},
+                                   elapsed_us=itertools.count(1000, 10).__next__)
         self.ctx.stop.is_set.side_effect = [False, False, True]
         self.path = self.ctx.root / "hardware.csv"
 

@@ -37,25 +37,16 @@ def _executable(options: dict) -> Path | None:
         if path.drive.startswith("\\"):
             return None
         return path if path.is_file() and path.suffix.lower() == ".exe" else None
-    if sys.platform != "win32":
-        return None
-    import winreg
-
-    key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\RTSS"
-    for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+    from core.winmon import rtss_clients
+    for client in rtss_clients():
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | view) as h:
-                value = winreg.QueryValueEx(h, "UninstallString")[0]
-            uninstaller = Path(value.split('"')[1] if value.startswith('"') else value)
-            if not uninstaller.is_absolute() or uninstaller.drive.startswith("\\"):
-                continue
-            directory = uninstaller.parent / "Plugins/Client/PresentMonDataProvider"
+            directory = client / "PresentMonDataProvider"
             for version, digest in _KNOWN.items():
                 path = directory / f"PresentMon-{version}-x64.exe"
                 if path.is_file() and path.stat().st_size < 4_000_000:
                     if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
                         return path
-        except (IndexError, OSError, TypeError):
+        except OSError:
             continue
     return None
 

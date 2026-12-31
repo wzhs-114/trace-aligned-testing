@@ -66,13 +66,24 @@ python skills/trace-aligned-testing/scripts/capture.py record --help
 | 想弄清什么 | 可选模块 | 需要注意 |
 | --- | --- | --- |
 | 是游戏提交帧慢，还是录制掉帧？ | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x 采指定进程。进程统计包括 CPU、内存、I/O 和可用的 GPU 计数器。 |
-| 是否存在持续升温或降频？ | [hardware](skills/trace-aligned-testing/references/windows-metrics.md) | 只读已运行的 MSI Afterburner。传感器刷新速度和帧率不同。 |
+| 是否存在持续升温或降频？ | [hardware](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors) | 优先读取 RTSS 当前面板的硬件数据。预检找不到所需读数时，再检查已运行的 MSI Afterburner。传感器刷新速度和帧率不同。 |
 | 按键漏读、手柄掉线还是触觉异常？ | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | 有线 DualSense / Edge 输入需要 `hidapi`。USB 插拔可独立观察。可选 HapticTrace 引擎读取左右触觉通道，只保存分块统计。 |
 | 哪一路音频仍有信号？ | [audio](skills/trace-aligned-testing/references/audio.md) | 可读指定进程的会话峰值、音量和静音状态。可选网页音频调查台适配器区分方舟和终末地的主程序与网页音频服务。 |
 | 需要分析 USB 传输、线程等待或文件访问？ | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | 两种 ETW 追踪都覆盖整机。ProcMon 使用已筛选的 CSV 导出。 |
 | 需要看见或听见那个瞬间？ | [obs](skills/trace-aligned-testing/references/obs.md) | 连接本机已运行的 OBS，要求 obs-websocket 5.5+ 和可选包 `websockets>=15`。已有录制不接管。 |
 
 实机接口以 Windows 为主。请先看[执行与恢复说明](skills/trace-aligned-testing/references/runner.md)。开始测试时等到 `Ready`，结束后保留原始记录和 `session.json`。首次复盘生成 `review.json`，以后可以调整阈值重新计算。运行目录、真实录像和原始 ETL 请保留在本地。
+
+### 只用 RTSS 能记录显卡温度吗？
+
+可以，前提是 RTSS 正在运行，OverlayEditor 面板输出了可识别的显卡温度。先检查本机环境，确认后再录。同一段采集始终使用同一来源。
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c
+python skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-require gpu_temp_c --duration 15 --out runs/thermal-01
+```
+
+看预检的 `source`、`metrics` 和回退原因 `fallback`。要限定为 RTSS，在两条命令中都加 `--hardware-source rtss`。检测到 RTSS 附带的 PresentMon 后，仍需单独检查硬件面板。Skill 不附带监控软件、驱动或面板文件，不会启动或配置它们。缺少工具时，先看[环境检查和上游下载入口](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors)。
 
 ## 安装
 

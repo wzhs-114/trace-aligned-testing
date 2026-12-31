@@ -161,6 +161,11 @@ def record(root: Path, names, options, *, loader=load, on_ready: Callable | None
     missing = [f"{n}: {s['detail']}" for n, s in probes.items() if not s["available"]]
     if missing:
         raise ValueError("Unavailable. " + " / ".join(missing))
+    # Pin the winning monitor before any worker starts. A live run must
+    # never splice readings from two applications into one sensor series.
+    monitor = probes.get("hardware", {}).get("source")
+    if monitor:
+        options["hardware_source"] = monitor
     if "gamepad" in probes and not options.get("usb_id"):
         # Scope only the connection watcher and input reader. ETW is system-wide.
         options = dict(options, paired_usb_id=probes["gamepad"].get("usb_id"))
@@ -175,6 +180,12 @@ def record(root: Path, names, options, *, loader=load, on_ready: Callable | None
         "selection": {k: options[k] for k in ("frame_ms", "before", "after", "cpu_at_least", "audio_threshold")
                       if k in options},
     }
+    if monitor:
+        manifest["sampling"]["hardware_source"] = monitor
+        if options.get("hardware_require"):
+            manifest["sampling"]["hardware_require"] = sorted(set(options["hardware_require"]))
+        if probes["hardware"].get("fallback"):
+            manifest["warnings"].append("hardware_fallback_afterburner")
     if {"process", "frames", "audio"}.intersection(names):
         manifest["target_pid"] = options["pid"]
     if "usbtrace" in names:
