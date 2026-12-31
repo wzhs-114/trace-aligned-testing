@@ -56,6 +56,8 @@ python skills/trace-aligned-testing/scripts/capture.py audio examples/audio-qa -
 
 ## 只开这次用得上的采集器
 
+**默认后台采集。** 智能体通过命令行、日志或只读接口取数，保留游戏焦点和用户原有的显示设置。只有用户明确要求时才打开监控界面或叠加层。需要录像时，授权后通过 OBS 后台接口联录，用时间戳对齐数据，无需把读数叠在画面里。
+
 ```sh
 python skills/trace-aligned-testing/scripts/capture.py doctor
 python skills/trace-aligned-testing/scripts/capture.py record --help
@@ -76,7 +78,7 @@ python skills/trace-aligned-testing/scripts/capture.py record --help
 
 ### 只用 RTSS 能记录显卡温度吗？
 
-可以，前提是 RTSS 正在运行，OverlayEditor 面板输出了可识别的显卡温度。先检查本机环境，确认后再录。同一段采集始终使用同一来源。
+可以，只要 RTSS 正在运行，OverlayEditor 仍把显卡温度写入共享内存。游戏内面板可以保持隐藏。先检查实际读数，确认后再录。同一段采集始终使用同一来源。
 
 ```sh
 python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c

@@ -33,18 +33,18 @@ python scripts/capture.py record --collect hardware --hardware-require gpu_temp_
 ### Decide from the result
 
 - **Usable** — Check `source`, `metrics` and any `fallback`. Default `auto` prefers the current RTSS OverlayEditor panel, then checks MSI Afterburner if needed. Without requirements one valid reading suffices. Repeat `--hardware-require` for each essential metric. Pin `--hardware-source rtss` or `--hardware-source afterburner` for a controlled comparison.
-- **Installed but unavailable** — Check whether the monitor is running, OverlayEditor is active and the saved panel actually displays the metric. The bundled PresentMon executable has an independent purpose. For a portable installation use `--rtss-root "C:\Tools\RTSS"` with the folder containing `Plugins\Client`.
-- **Unfamiliar layout** — Inspect the saved `OverlayEditor.cfg` and selected `.ovl` under `Plugins\Client\Overlays`. Match HAL source IDs, units and visible values. The reader handles direct numeric macros and simple aligned tables. Do not infer from layer positions, mixed providers, charts or custom formulas. Use an existing export with a known clock, or offer a temporary switch to a compatible panel such as `mini.ovl`. Get permission for changes and restore the original afterwards. If the metric remains unknown, report the gap.
+- **Installed but unavailable** — Check whether the monitor is running and OverlayEditor publishes the requested field in shared memory. A hidden on-screen display (OSD) can still publish data. Leave visibility unchanged. Check the actual readings and refresh status. If the hidden feed is unavailable, try a running Afterburner or an existing timestamped export. PresentMon provides frame timing independently. For a portable installation use `--rtss-root "C:\Tools\RTSS"`.
+- **Unfamiliar layout** — Read `OverlayEditor.cfg` and the selected `.ovl` under `Plugins\Client\Overlays`. Match HAL source IDs and units to the numeric output. Direct numeric macros and simple aligned tables are supported. Do not guess from layer positions, mixed providers, charts or custom formulas. Report any unresolved gap without changing the layout.
 - **Missing software** — Prefer an existing working monitor. If installation is necessary, obtain approval and use [RTSS from Guru3D](https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/) or [Afterburner from MSI](https://www.msi.com/Landing/afterburner/graphics-cards). The skill supplies no vendor assets and never starts, installs or configures these tools.
 
 ### Interpreting hardware.csv
 
 Check `sampling.hardware_source` in `session.json` and filter by **metric, gpu_index and slot**. A segment keeps one source. An interrupted feed needs a fresh segment. Zero is valid. A blank value is missing. Device readings cannot attribute heat or power to a single process.
 
-- RTSS reads displayed HAL values from shared memory v2.20+. The slot is the layout's Source number, GPU1 maps to index 0, and memory shown with `x/1024` is converted back to MB with display rounding. `poll_age_s` stays blank. `rtss_refresh_unconfirmed` means no global display update was observed during capture. Even an advancing display clock cannot date individual sensor readings.
+- RTSS reads formatted HAL values from OverlayEditor shared memory v2.20+ in the background. The slot is the layout's Source number, GPU1 maps to index 0, and memory formatted with `x/1024` is converted back to MB with display rounding. `poll_age_s` stays blank. `rtss_refresh_unconfirmed` means no global OSD update was observed during capture. Even an advancing OSD clock cannot date individual sensor readings.
 - Afterburner uses MAHM v2 entries. A global GPU index is blank. `poll_age_s` uses whole seconds and the reader rejects future polls or those older than ten seconds.
 
-Common keys include `cpu_temp_c`, `gpu_temp_c`, `gpu_power_w`, `gpu_clock_mhz`, `gpu_load_percent` and `gpu_memory_mb`. Check a short sample against the panel when identity or units are unclear. Use `t_us` for trends, not single-frame attribution.
+Common keys include `cpu_temp_c`, `gpu_temp_c`, `gpu_power_w`, `gpu_clock_mhz`, `gpu_load_percent` and `gpu_memory_mb`. Check a short sample against the source configuration when identity or units are unclear. Use `t_us` for sustained trends.
 
 ## Reference points
 

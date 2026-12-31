@@ -26,6 +26,7 @@ Select signals that could change the conclusion. Read only the relevant guides. 
 
 ## Run or review
 
+- Keep collection in the background. Use CLI output, logs or read-only APIs. Only show a console, overlay or preview on explicit request. Preserve focus and the user's existing display settings. See [background capture](references/runner.md#background-capture).
 - Resolve scripts from this skill directory. Python 3.10+. For live work read [the runner](references/runner.md). Check only selected sources with `python scripts/capture.py doctor --collect process,frames`. Availability does not prove a live measurement.
 - Choose one comparison and one prediction. Confirm recording scope, device, PID, output and host permissions. Do not elevate, change device settings or disturb an existing recording. A system-wide trace requires separate scope. Keep source files private.
 - Use one monotonic origin per continuous segment. Verify a short pilot before a longer run. Preserve partial evidence. After a boundary, re-anchor before combining timelines. Missing data stays unknown.

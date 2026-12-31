@@ -2,6 +2,12 @@
 
 Run commands from the installed skill directory, or resolve the script paths from that directory. All sources are optional. The examples show syntax for an already authorized run. Replace PID 1234, paths and scene names. The runner does not launch a game, install software or request elevation.
 
+## Background capture
+
+- Run the CLI through the host's background process facility. Capture stdout and stderr without opening a terminal, taking focus or sending hotkeys. Read `Ready: measurement started` from stderr and relay it through the existing conversation only if the operator needs a cue. Keep the process handle for cancellation and read the final JSON from stdout.
+- Collect numeric signals directly. When video is authorized, use the existing OBS connection and align logs by time. Keep telemetry out of the picture unless the user explicitly requests it. A request for a live display and a request to include it in the recording are separate choices.
+- Leave existing windows and overlays as found. If a source needs a visible UI, choose an equivalent background source or report the missing signal. Do not switch on a display to make a check pass.
+
 ## Select only what can answer the question
 
 ```sh

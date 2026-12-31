@@ -29,12 +29,12 @@ A single authorized start action can coordinate several tools. Simultaneous laun
 2. Create a fresh run directory. Record a monotonic origin, start the sampler, verify it writes valid rows and capture a short baseline. Keep secrets in the host's credential mechanism.
 3. Request recording through the existing integration. Mark ownership only after success and an unambiguous transition to the intended output. Preserve enough state to handle partial startup.
 4. Poll [GetRecordStatus](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md#getrecordstatus). Bracket each call on the **same** monotonic clock as the sampler. Store `mid_us`, `obs_ms` and `rtt_us` as shown in [Alignment](alignment.md). Confirm the output is active and advancing. Keep a few anchors near both ends and some throughout. Never poll on the sampling hot path.
-5. Tell the operator when the setup is ready. Let them complete the action naturally. Log a clear cue near the beginning and end when practical. An optional single marker beats dictating times after every action.
+5. Follow the [background capture](runner.md#background-capture) rules. Let the operator act naturally. Prefer an existing game event near each end of the recording as a cross-check. Avoid adding a test overlay or requiring a window switch.
 6. Detect pause, resume, reconnect, output change, file rotation or clock reset. Seal the current segment, identify its actual file and obtain fresh anchors for the next segment. Do not stitch across a gap using a single offset. If a segment boundary is uncertain, flag it and keep separate evidence.
 7. On success, cancellation or error, capture the last safe sample. Stop only resources **this run started and still owns**. If ownership changed or is in doubt, leave the recorder alone and surface the issue. Flush logs, await finalization, and retain partial results and failure context.
 8. Verify the real output file, duration, expected tracks, readable frames and expected audio content. Check sampler start/end coverage, gaps and the independent cues. A file being present or an audio track being declared cannot certify the content. Skip further trials if the pilot failed.
 
-If there is no bridge, use a deliberate visible action captured in both sources and repeat near the end. Record the uncertainty. When no shared cue or clock link exists, report each timeline separately. Never infer an offset from file modification time.
+Without a bridge, use a normal action captured in both sources, such as opening the map and its input event. Repeat near the end and record the uncertainty. Without a shared cue or clock link, report each timeline separately. Never infer an offset from file modification time.
 
 ### Optional Python adapter
 

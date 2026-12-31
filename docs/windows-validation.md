@@ -69,7 +69,7 @@ python -I -B -S skills/trace-aligned-testing/scripts/capture.py doctor --collect
 
 The tests use synthetic layouts. Windows-specific tests allocate a private mapping under a unique name. The doctor command inspects existing monitors. Check the exact source and available metrics. If the machine has neither, an explicit check should fail without starting a monitor. A working PresentMon binary alone cannot answer a temperature question.
 
-For a live trial with an approved, already running OverlayEditor panel, compare its readings with the CSV during a short, stable interval. Keep the panel unchanged. The following forces RTSS so that a fallback cannot pass the trial.
+For a live trial with an approved, already running OverlayEditor feed, check the CSV against the saved sensor IDs and units over a short, stable interval. Preserve the current overlay visibility and game focus. The following forces RTSS so that a fallback cannot pass the trial.
 
 ```sh
 python -I -B -S skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-source rtss --hardware-require gpu_temp_c --duration 5 --out runs/rtss-01

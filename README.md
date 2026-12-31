@@ -54,6 +54,8 @@ python skills/trace-aligned-testing/scripts/capture.py audio examples/audio-qa -
 
 ## Select only the sources you need
 
+**Capture in the background by default.** The agent uses CLI output, logs or read-only interfaces and preserves game focus and existing display settings. Open a monitor window or overlay only on explicit request. For authorized recordings, use the background OBS connection and align the data by time. No on-screen telemetry is required.
+
 ```sh
 python skills/trace-aligned-testing/scripts/capture.py doctor
 python skills/trace-aligned-testing/scripts/capture.py record --help
@@ -74,7 +76,7 @@ Live capture primarily targets Windows. Read the [runner guide](skills/trace-ali
 
 ### Can RTSS alone log GPU temperature?
 
-Yes, when its running OverlayEditor panel publishes a recognized temperature reading. Check the machine first. Capture uses a single source for the entire segment.
+Yes, when the running OverlayEditor plugin publishes a recognized temperature reading to shared memory. The in-game overlay can stay hidden while that feed is active. Check actual readings first. Capture uses a single source for the entire segment.
 
 ```sh
 python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c

@@ -4,7 +4,7 @@ Use the optional `obs` collector when the decision needs visual or audio evidenc
 
 ## Before starting
 
-1. Confirm permission to record this specific target. Open OBS manually, check sources, masks, audio routing, available space and the output folder. The collector never launches OBS or changes its settings. Use a short pilot to check the content.
+1. Confirm permission to record this target. Use the existing local connection without raising OBS or opening a preview. Check the intended sources, masks, audio routing, space and output folder using available evidence. If OBS is unavailable, report the gap. The collector never launches OBS or changes settings. Check a short pilot for unexpected overlays and verify content before relying on it.
 2. Use a local **obs-websocket 5.5 or later in the 5.x series**, RPC 1. Version 5.5 added [RecordFileChanged](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md#recordfilechanged), which is needed to detect a file split even if the elapsed timer keeps advancing. This is the plugin's protocol version, separate from the OBS Studio version.
 3. Only this collector needs the optional [websockets](https://websockets.readthedocs.io/en/stable/reference/sync/client.html) Python package, version 15 or newer. The capability check verifies the local client only. It sends no requests and reads no OBS configuration.
 4. Prefer a server with authentication. Supply `OBS_WEBSOCKET_PASSWORD` through the local process environment. Keep the password out of chat, command arguments, files and screenshots. The collector answers the server's authentication challenge, never sends the plaintext password and never tries to disable authentication.
