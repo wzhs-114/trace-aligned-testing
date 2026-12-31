@@ -44,3 +44,5 @@ The [loader](../scripts/core/providers.py) checks the selected files against rev
 ## One recording owner
 
 Use the skill's [runner](runner.md) to coordinate the test. Only the `obs` collector can start or stop OBS. Neither adapter starts an external workbench, registers shortcuts, toggles mute or opens a second input reader. For already running tools, keep their own recording separate. Reuse their logs after the run, and join clocks only with explicit evidence.
+
+The Windows audio meter uses a multithreaded COM apartment. HapticTrace initializes a single-threaded apartment. Both the haptic preflight and live recorder use dedicated threads. An embedding application should call the runner instead of sharing native endpoint handles between the two tools.

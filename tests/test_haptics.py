@@ -158,6 +158,21 @@ class HapticTests(unittest.TestCase):
             api.loopback.assert_called_once_with(42)
         self.ctx.ready.assert_called_once()
 
+    def test_preflight_keeps_com_objects_off_the_callers_thread(self):
+        owner = threading.get_ident()
+        seen = []
+
+        def probe(options):
+            seen.append(threading.get_ident())
+            return None
+
+        with patch.object(haptics.sys, "platform", "win32"), \
+                patch.object(haptics.providers, "status", return_value={"available": True}), \
+                patch.object(haptics, "_probe_endpoint", side_effect=probe):
+            self.assertTrue(haptics.doctor({})["available"])
+        self.assertEqual(len(seen), 1)
+        self.assertNotEqual(seen[0], owner)
+
 
 if __name__ == "__main__":
     unittest.main()

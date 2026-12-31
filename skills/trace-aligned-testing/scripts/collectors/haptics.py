@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import math
 import sys
+import threading
 
 from core import providers
 
@@ -18,6 +19,21 @@ def _endpoint(endpoints):
     return endpoints[0]
 
 
+def _probe_endpoint(options):
+    """HapticTrace initializes STA. An embedding host can already be in an MTA."""
+    try:
+        engine = providers.load("haptictrace", options)
+        with engine.wasapi.render_endpoints() as endpoints:
+            if len(endpoints) != 1:
+                return "Need exactly one active DualSense playback endpoint."
+            engine.wasapi.inspect_format(endpoints[0]).require_haptics_layout()
+    except ValueError:
+        return "Need supported 4-channel 48 kHz DualSense layout (mask 0x33)."
+    except Exception:
+        return "Could not inspect the DualSense endpoint. No capture started."
+    return None
+
+
 def doctor(options):
     result = providers.status("haptictrace", options)
     if not result["available"]:
@@ -26,20 +42,18 @@ def doctor(options):
     if sys.platform != "win32":
         result["detail"] = "Verified engine. Live haptic levels require Windows."
         return result
-    try:
-        engine = providers.load("haptictrace", options)
-        with engine.wasapi.render_endpoints() as endpoints:
-            if len(endpoints) != 1:
-                result["detail"] = "Need exactly one active DualSense playback endpoint."
-                return result
-            engine.wasapi.inspect_format(endpoints[0]).require_haptics_layout()
-    except ValueError:
-        result["detail"] = "Need supported 4-channel 48 kHz DualSense layout (mask 0x33)."
-    except Exception:
-        result["detail"] = "Could not inspect the DualSense endpoint. No capture started."
-    else:
-        result.update(available=True, detail="One compatible endpoint. Loopback and signal untested.")
-    return result
+    # Do not change the caller's COM apartment. Only an outcome string crosses
+    # the thread boundary. Live collection already runs in its own worker.
+    replies = []
+    thread = threading.Thread(target=lambda: replies.append(_probe_endpoint(options)),
+                              name="haptic-preflight", daemon=True)
+    thread.start()
+    thread.join(timeout=5)
+    if thread.is_alive() or not replies:
+        return dict(result, detail="Haptic endpoint inspection did not finish. No capture started.")
+    if replies[0]:
+        return dict(result, detail=replies[0])
+    return dict(result, available=True, detail="One compatible endpoint. Loopback and signal untested.")
 
 
 def _time(ctx, qpc_100ns):
