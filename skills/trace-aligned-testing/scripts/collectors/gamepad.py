@@ -67,8 +67,12 @@ def _select(options):
     wanted = selector(options)
     pads = [d for d in hid.enumerate(SONY, 0)
             if d.get("vendor_id") == SONY and d.get("product_id") in PADS
-            and (d.get("usage_page"), d.get("usage"), d.get("bus_type")) == (1, 5, 1)
-            and (not wanted or wanted == f"{SONY:04x}:{d['product_id']:04x}")]
+            and (d.get("usage_page"), d.get("usage"), d.get("bus_type")) == (1, 5, 1)]
+    if "haptics" in (options.get("collect") or ()) and len(pads) != 1:
+        # A VID:PID narrows HID only. It cannot disambiguate an audio endpoint.
+        raise ValueError("leave only one supported wired controller for a paired recording")
+    if wanted:
+        pads = [d for d in pads if wanted == f"{SONY:04x}:{d['product_id']:04x}"]
     if len(pads) != 1:
         raise ValueError("connect exactly one matching wired DualSense or DualSense Edge")
     return hid, pads[0]

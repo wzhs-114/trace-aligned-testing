@@ -42,6 +42,16 @@ python skills/trace-aligned-testing/scripts/capture.py controller examples/contr
 
 In this [synthetic controller run](examples/controller), two host reads are **40 ms apart**. Circle is already down when reports resume. The two other presses have clear edges. The USB watcher saw no removal. The second command also checks nearby haptic blocks and their coverage. Without a recording clock, the report keeps sampler timestamps.
 
+### Compare a button, controller feedback and audio activity
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py review examples/feedback
+python skills/trace-aligned-testing/scripts/capture.py audio examples/audio-qa --video-range 0.05 0.10
+```
+
+- In the [combined example](examples/feedback), review **0.115–0.185 s**. The host reads a button at 0.140 s. A feedback block and a web session meter both show activity at 0.150 s. This is a lead for a control, with no claim about actuator motion or audibility.
+- In the [Web Audio QA export](examples/audio-qa), the start is inclusive and the end exclusive. The muted main session exceeds the threshold in one of two readings. The web service exceeds it in both. Omit the range to see a missing observation. Add `--json` for per-session counts and record locators.
+
 ## Select only the sources you need
 
 ```sh
@@ -49,13 +59,14 @@ python skills/trace-aligned-testing/scripts/capture.py doctor
 python skills/trace-aligned-testing/scripts/capture.py record --help
 ```
 
-`doctor` checks local capabilities without starting a recording. `record` loads only the named collectors. You can sample one process or coordinate multiple sources. Recording, controller input and system-wide traces require explicit permission. No dependencies are installed automatically.
+`doctor` checks local capabilities without starting a recording. `record` loads only the named collectors. You can sample one process or coordinate multiple sources. Recording, controller input, feedback levels, session meters and system-wide traces require explicit permission. No dependencies are installed automatically.
 
 | Question | Sources | Requirements and scope |
 | --- | --- | --- |
 | Slow game frames or a recording hitch? | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x for one rendering PID. CPU, memory, I/O and available GPU counters for the same process. |
 | Heat, clocks or power over time? | [hardware](skills/trace-aligned-testing/references/windows-metrics.md) | Read-only MSI Afterburner monitoring. Sensor cadence can be much slower than frames. |
-| Missed button, disconnect or haptic issue? | [gamepad + usb](skills/trace-aligned-testing/references/controller.md) | Wired DualSense / Edge input with optional `hidapi`. Connection notifications work independently. Existing haptic blocks can be reviewed offline. |
+| Missed button, disconnect or haptic issue? | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | Wired DualSense / Edge input with `hidapi`. USB notices are independent. Optional HapticTrace integration reads left and right feedback levels. |
+| Which audio session carried signal? | [audio](skills/trace-aligned-testing/references/audio.md) | Inspect peak, volume and mute per target session. Optional game profiles distinguish the main process and its web audio service. |
 | USB transfers, thread waits or file operations? | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | Both ETW modes are system-wide. The ProcMon adapter takes a filtered CSV export. |
 | What was visible or audible? | [obs](skills/trace-aligned-testing/references/obs.md) | A running local OBS with obs-websocket 5.5+ and optional `websockets>=15`. Existing recordings are left alone. |
 
@@ -70,6 +81,17 @@ $skill-installer install https://github.com/wzhs-114/trace-aligned-testing/tree/
 ```
 
 For a manual install, copy [`skills/trace-aligned-testing`](skills/trace-aligned-testing) into `$CODEX_HOME/skills/` (typically `~/.codex/skills/`). Check for an existing copy before replacing anything. Restart Codex if the skill list has not refreshed. Other Agent Skills hosts can use the same self-contained directory. The example inputs and tests stay in the repository.
+
+### Optional integrations
+
+Offline reviews work without external projects. For live feedback select an extracted [HapticTrace v0.2.0](https://github.com/wzhs-114/HapticTrace/releases/tag/v0.2.0) directory. Live audio metering uses `pycaw`, `comtypes` and `psutil`. Only the optional game profiles need the [verified Web Audio QA checkout](https://github.com/wzhs-114/arknights-web-audio-qa/tree/1ecc066362d4e21fbb70734663c9e14e0c95819f).
+
+```powershell
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect haptics --haptictrace "C:\Tools\HapticTrace"
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect audio --audio-profile endfield --audio-qa "C:\Tools\arknights-web-audio-qa"
+```
+
+Replace the example paths and use the same prepared interpreter to check and record. Supply paths per invocation or use [`link`](skills/trace-aligned-testing/references/optional-tools.md) to remember verified roots locally. The adapters check the selected sources, skip external workbench interfaces and leave mixer settings alone.
 
 ### Three ways to ask
 

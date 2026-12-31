@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "synthetic": true,
   "state": "complete",
   "example": "Synthetic timestamps and counters. No recording is included.",
   "measurement": {"start_us": 2000000, "end_us": 12000000},

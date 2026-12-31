@@ -13,9 +13,9 @@ import uuid
 
 from .clock import Point, anchor
 
-COLLECTORS = ("process", "frames", "hardware", "usb", "gamepad", "usbtrace", "wpr", "obs")
+COLLECTORS = ("process", "frames", "hardware", "usb", "gamepad", "haptics", "audio", "usbtrace", "wpr", "obs")
 PERMISSIONS = {"obs": "allow_obs", "gamepad": "allow_gamepad", "wpr": "allow_system_trace",
-               "usbtrace": "allow_system_trace"}
+               "usbtrace": "allow_system_trace", "haptics": "allow_haptics", "audio": "allow_audio"}
 
 
 def load(name):
@@ -43,10 +43,17 @@ def check_options(names, options):
         flag = PERMISSIONS.get(name)
         if flag and options.get(flag) is not True:
             raise ValueError(f"{name} needs explicit --{flag.replace('_', '-')}")
-    if {"process", "frames"}.intersection(names):
+    if {"process", "frames", "audio"}.intersection(names):
         pid = options.get("pid")
         if type(pid) is not int or not 0 < pid < 2**32:
             raise ValueError("choose one positive target --pid")
+    if "audio" in names:
+        if options.get("audio_profile", "pid") not in ("pid", "arknights", "endfield"):
+            raise ValueError("invalid audio profile")
+        if not 0.005 <= options.get("audio_interval", 0.025) <= 1:
+            raise ValueError("--audio-interval must be between 0.005 and 1 second")
+    if "haptics" in names and options.get("usb_id") and "gamepad" not in names:
+        raise ValueError("the haptic endpoint cannot be selected by --usb-id. Select gamepad for a paired scan")
     for key in ("duration", "interval", "startup_timeout", "obs_interval"):
         value = options[key]
         if not math.isfinite(value) or not 0 < value < threading.TIMEOUT_MAX:
@@ -127,7 +134,7 @@ class Worker:
                     and not self.ctx.stop.is_set()):
                 # The removal or later reconnection can itself be the evidence.
                 # Never reopen the device or stitch the next stream onto this one.
-                self.ctx.warn("gamepad_stopped_watch_continues")
+                self.ctx.warn(self.name + "_stopped_watch_continues")
             else:
                 self.ctx.stop.set()
 
@@ -148,6 +155,7 @@ class Worker:
 def record(root: Path, names, options, *, loader=load, on_ready: Callable | None = None):
     """Preflight before creating files. Return a manifest, even on partial capture."""
     check_options(names, options)
+    options = dict(options, collect=tuple(names))
     adapters = {n: loader(n) for n in names}
     probes = inspect(names, options, adapters.__getitem__)
     missing = [f"{n}: {s['detail']}" for n, s in probes.items() if not s["available"]]
@@ -162,11 +170,12 @@ def record(root: Path, names, options, *, loader=load, on_ready: Callable | None
     manifest = {
         "schema": 1, "state": "starting", "clock": start.fields(), "requested": list(names),
         "duration_s": options["duration"], "measurement": {}, "warnings": [],
-        "sampling": {k: options[k] for k in ("interval", "gpu", "obs_interval") if k in options},
-        "selection": {k: options[k] for k in ("frame_ms", "before", "after", "cpu_at_least")
+        "sampling": {k: options[k] for k in ("interval", "gpu", "obs_interval", "audio_interval", "audio_profile")
+                     if k in options and (not k.startswith("audio_") or "audio" in names)},
+        "selection": {k: options[k] for k in ("frame_ms", "before", "after", "cpu_at_least", "audio_threshold")
                       if k in options},
     }
-    if {"process", "frames"}.intersection(names):
+    if {"process", "frames", "audio"}.intersection(names):
         manifest["target_pid"] = options["pid"]
     if "usbtrace" in names:
         manifest["warnings"].append("systemwide_usb_headers")
@@ -188,7 +197,7 @@ def record(root: Path, names, options, *, loader=load, on_ready: Callable | None
                 ctx = Context(root, options, start, cancel)
                 if name in {"gamepad", "usb"} and options.get("paired_usb_id"):
                     ctx.options["usb_id"] = options["paired_usb_id"]
-                observe_disconnect = name == "gamepad" and {"usb", "usbtrace"}.intersection(names)
+                observe_disconnect = name in {"gamepad", "haptics"} and {"usb", "usbtrace"}.intersection(names)
                 worker = Worker(name, adapters[name], ctx, measuring if observe_disconnect else None)
                 worker.thread.start()
                 workers[name] = worker

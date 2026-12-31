@@ -21,6 +21,8 @@ python scripts/capture.py review runs/map-01 --frame-ms 40 --before 0.5 --after 
 | `hardware` | Temperatures, frequencies, power and device load | Windows, already-running Afterburner with active sensors. [Metrics](windows-metrics.md) |
 | `usb` | Arrival/removal and initial device presence | Windows notification API. `--usb-id` can narrow to a product. [Connections](controller.md) |
 | `gamepad` | Button edges, sticks and triggers | One supported wired gamepad, optional `hidapi`, `--allow-gamepad`. [Input](controller.md) |
+| `haptics` | DualSense feedback levels | Verified [HapticTrace engine](optional-tools.md), compatible playback endpoint, `--allow-haptics`. [Feedback](controller.md#live-feedback-via-haptictrace) |
+| `audio` | Volume, mute and peak readings per session | One PID, optional Python packages, `--allow-audio`. [Game and web profiles](audio.md) |
 | `usbtrace` | System-wide transfer event timing | Windows, already authorized elevated shell, `--allow-system-trace`. No VID:PID filtering. [USB ETW](usb-trace.md) |
 | `wpr` | Short system-wide activity trace | Windows, already authorized elevated shell, `--allow-system-trace`. [System traces](system-traces.md) |
 | `obs` | Visual/audio evidence | Local OBS already running, optional `websockets>=15` and `--allow-obs`. [OBS](obs.md) |
@@ -41,6 +43,7 @@ Choose one or more names separated by commas. For USB issues consider both devic
 
 - Windows are seeded by frame intervals ≥ `--frame-ms` (default 50), observed button presses, gamepad report gaps, connection changes and optionally CPU readings ≥ `--cpu-at-least`. Adjacent/overlapping windows merge. Default padding is one second on either side. These are review rules, never pass/fail thresholds.
 - Native gamepad runs use the raw input to verify the press list. A missing or inconsistent list is reconstructed and flagged. A `report_gap` marks the first report after a discontinuity. Increase `--before` to cover the entire gap if needed. A gap alone cannot demonstrate a physical disconnect.
+- Feedback activity, audio threshold crossings, mixer changes and meter gaps also flag review windows. No signal and no evidence have distinct results. `audio DIR` can replay the original Web Audio QA tables. `controller DIR` can pair input with HapticTrace blocks. Both offline commands work without the optional providers.
 - `process`, `hardware` and raw input provide context. A process-only run can have useful measurements and no candidate windows. Inspect `process.csv`, or set a deliberate CPU threshold. Review a normal interval separately.
 - Windows use the formal measurement interval. Filtered records and original timestamps remain in the input files. Samples averaged across the boundary cannot be assigned to a shorter interval. A recording may end earlier than expected. Check extrapolation and final file coverage.
 - `estimated_video` is an estimated seek position. `session` means seconds after the monotonic sampler origin, not media time. Check the clock warnings before claiming anything finer. Unreliable frame links appear separately in `unlinked_frames`. WPR evidence stays in the ETL for manual correlation.

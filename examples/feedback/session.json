@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "state": "complete",
+  "example": "Synthetic only. One controller action, two rear-channel levels and two audio sessions. No media.",
+  "measurement": {"start_us": 1100000, "end_us": 1200000},
+  "selection": {"frame_ms": 50, "before": 0.025, "after": 0.035, "audio_threshold": 0.00001},
+  "requested": ["audio", "gamepad", "haptics", "obs"],
+  "collectors": {
+    "gamepad": {"state": "stopped", "samples": 26},
+    "audio": {"state": "stopped", "samples": 8},
+    "haptics": {"state": "stopped", "samples": 10, "sample_rate_hz": 48000},
+    "obs": {"state": "stopped", "samples": 2}
+  },
+  "warnings": []
+}

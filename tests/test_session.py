@@ -219,6 +219,12 @@ class TestSession(unittest.TestCase):
         self.assertGreaterEqual(m["measurement"]["end_us"] - m["measurement"]["start_us"], 29000)
 
     def test_gamepad_lost_after_ready_does_not_blind_the_connection_watcher(self):
+        self.check_device_loss("gamepad")
+
+    def test_feedback_lost_after_ready_does_not_blind_the_connection_watcher(self):
+        self.check_device_loss("haptics")
+
+    def check_device_loss(self, name):
         unplug = threading.Event()
         observations = []
 
@@ -241,13 +247,14 @@ class TestSession(unittest.TestCase):
             if data.get("measurement", {}).get("start_us") is not None:
                 unplug.set()
 
-        modules = {"usb": fixture(watcher), "gamepad": fixture(pad)}
+        modules = {"usb": fixture(watcher), name: fixture(pad)}
         with patch.object(session, "write_new", side_effect=snapshot):
-            m = session.record(self.dest, list(modules), options(allow_gamepad=True, duration=.08),
+            m = session.record(self.dest, list(modules), options(allow_gamepad=True, allow_haptics=True,
+                                                                 duration=.08),
                                loader=modules.__getitem__)
         self.assertEqual(m["state"], "partial")
-        self.assertEqual(m["collectors"]["gamepad"]["state"], "failed")
-        self.assertIn("gamepad_stopped_watch_continues", m["collectors"]["gamepad"]["warnings"])
+        self.assertEqual(m["collectors"][name]["state"], "failed")
+        self.assertIn(name + "_stopped_watch_continues", m["collectors"][name]["warnings"])
         self.assertEqual(m["collectors"]["usb"]["state"], "stopped")
         self.assertEqual(observations, ["device removed"])
 

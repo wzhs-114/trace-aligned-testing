@@ -1,6 +1,6 @@
 ---
 name: trace-aligned-testing
-description: Plan, capture or review real-device tests using OBS recordings, frame times, process counters, hardware sensors, USB/gamepad events, haptics or Windows traces. Use for 实机测试、联录、卡顿、USB 掉线、手柄输入与录像对时. Skip code-only debugging and routine unit tests.
+description: Plan, capture or review real-device tests using OBS, frame times, process counters, sensors, USB/gamepad events, DualSense haptics, Windows audio session meters or system traces. Use for 实机联录、录像对时、卡顿、USB 掉线、手柄触觉、音频排查与网页声音. Skip code-only debugging and routine unit tests.
 license: MIT
 ---
 
@@ -17,7 +17,9 @@ Select signals that could change the conclusion. Read only the relevant guides. 
 | Already have a capture folder? | `python scripts/capture.py review RUN`. For separate logs use [alignment](references/alignment.md). |
 | How should someone reproduce this? | [Capture plan and controls](references/capture.md). Give the operator a ready cue, a short action and a stop condition. |
 | Game hitch or regression? | [Frame intervals](references/frames.md) plus [target process](references/windows-metrics.md). Add sensor data for a thermal or power hypothesis. |
-| USB or wired controller issue? | Consider both [input and existing haptics](references/controller.md) and [connections and transfers](references/usb-trace.md). Watch unplug/reconnect separately from report gaps. Choose other signals from the actual device protocol and symptom. |
+| USB or wired controller issue? | Consider [input and haptic levels](references/controller.md) and [connections and transfers](references/usb-trace.md). Distinguish report gaps from disconnections. Choose signals by device protocol and symptom. |
+| A muted app, web sound or suspect playback? | [Audio meters and offline exports](references/audio.md). Separate session activity, mixer state, captured sound and human hearing. |
+| Missing optional adapter? | [Check compatible sources and paths](references/optional-tools.md). Never install dependencies silently. |
 | Wait, file access or driver activity? | [WPR or selected ProcMon records](references/system-traces.md). |
 | Need to see or hear the event? | Add [OBS](references/obs.md) only when authorized. Check recording overhead against a sampler-only control. |
 

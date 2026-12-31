@@ -17,6 +17,7 @@ US = 1_000_000
 _EXPECTED = {
     "process": ("process.csv",), "hardware": ("hardware.csv",), "frames": ("frames.csv",),
     "gamepad": ("input.csv", "presses.csv"), "usb": ("usb.csv",),
+    "haptics": ("haptics_blocks.csv",), "audio": ("audio.csv",),
     "usbtrace": ("usbtrace.csv",), "wpr": ("trace.etl",), "obs": ("obs.json", "clock.csv"),
 }
 _RATES = ("cpu_percent", "gpu_3d_percent")
@@ -60,7 +61,9 @@ def _validate(root, manifest, warnings):
     start, end = ticks(measure["start_us"], "start_us"), ticks(measure["end_us"], "end_us")
     if end <= start:
         raise ValueError("invalid measurement interval")
-    if manifest.get("state") != "complete":
+    if manifest.get("synthetic") is True:
+        warnings.add("synthetic_capture")
+    if manifest.get("state") != "complete" or manifest.get("error"):
         warnings.add("partial_session")
     for key in set(requested) | set(parts):
         if key not in _EXPECTED:
@@ -78,7 +81,9 @@ def _timebase(root, manifest, warnings, start, end):
     if obs is None and "obs" not in manifest.get("requested", []):
         return None
     try:
-        if not obs or obs.get("state") != "stopped" or "obs_segment_boundary" in warnings:
+        if (not obs or obs.get("state") != "stopped" or obs.get("error")
+                or {"obs_segment_boundary", "partial_session", "obs_identity_lost",
+                    "obs_check_recorder", "obs_stalled", "obs_output_unknown"} & warnings):
             raise ValueError("uncertain recording ownership or segment")
         sidecar = json.loads(_file(root, "obs.json").read_text(encoding="utf-8"))
         if (not isinstance(sidecar, dict) or sidecar.get("complete") is not True
@@ -302,7 +307,7 @@ def _context(streams, windows):
     # USB ETW is contextual only. A provider event by itself is not a hitch.
     starts = [w["start_us"] for w in windows]
     warnings = streams.warnings
-    for key in ("process", "hardware", "usbtrace", "procmon", "input"):
+    for key in ("process", "hardware", "usbtrace", "procmon", "input", "audio"):
         file = key + ".csv"
         if key in ("usbtrace", "procmon") and _file(streams.root, file).is_file():
             unsafe = {"wall_clock_shift", "end_clock_unavailable"}
@@ -325,6 +330,10 @@ def _context(streams, windows):
             context = windows[n]["context"].setdefault(file, {"first_record": index, "rows": 0})
             context["last_record"] = index
             context["rows"] += 1
+            if key == "audio" and row["present"] == "1" and row["peak"].strip():
+                field = "max_" + row["role"] + "_peak"
+                peak = number(row["peak"], "peak")
+                context[field] = max(peak, context.get(field, peak))
             if key == "process":
                 rate_start = streams.rate_start(tick, row)
                 include_rates = rate_start is not None and rate_start >= starts[n]
@@ -337,12 +346,14 @@ def _context(streams, windows):
                         context[metric] = max(value, context.get(metric, value))
 
 
-def report(root: Path, *, frame_ms=50, before=1, after=1, cpu=None):
+def report(root: Path, *, frame_ms=50, before=1, after=1, cpu=None, audio_threshold=1e-5):
     """Build navigation aids only for the confirmed measurement interval."""
     if not math.isfinite(frame_ms) or frame_ms <= 0:
         raise ValueError("frame-ms must be positive")
     if cpu is not None and (not math.isfinite(cpu) or not 0 <= cpu <= 100):
         raise ValueError("cpu-at-least must be a percentage")
+    if not 0 <= audio_threshold <= 1:
+        raise ValueError("audio threshold must be a normalized level")
     left, right = ticks(before, "before", US), ticks(after, "after", US)
     manifest = read_session(root)
     warnings = set()
@@ -350,11 +361,28 @@ def report(root: Path, *, frame_ms=50, before=1, after=1, cpu=None):
     start, end = streams.start, streams.end
     clock = _timebase(root, manifest, warnings, start, end)
     events, separate = _collect(streams, frame_ms, cpu)
+    extra, blocks = {}, []
+    if _file(root, "audio.csv").is_file():
+        from .audio_review import NATIVE, analyze, native_gap
+        extra["audio"], levels = analyze(streams.read("audio.csv", *NATIVE), "audio.csv",
+                                         audio_threshold, start, end, warnings, native_gap(manifest))
+        events.extend(levels)
+    haptic_file = _file(root, "haptics_blocks.csv")
+    if haptic_file.is_file() and ("haptics" in manifest.get("requested", [])
+                                  or "haptics" in manifest.get("collectors", {})):
+        from .controller import haptic_context, haptic_review
+        extra["haptics"], blocks = haptic_review(haptic_file, manifest, start, end, events, warnings)
+    events.sort(key=lambda event: event["t_us"])
     windows = _windows(events, left, right, start, end, clock)
     _context(streams, windows)
+    if blocks:
+        haptic_context(blocks, windows)
+    selection = {"frame_ms": frame_ms, "cpu_at_least": cpu, "before_s": before, "after_s": after}
+    if "audio" in extra:
+        selection["audio_threshold"] = audio_threshold
     return {"timebase": "estimated_video" if clock else "session",
             "measurement": {"start_us": start, "end_us": end},
             "review_s": sum(w["end_us"] - w["start_us"] for w in windows) / US,
-            "selection": {"frame_ms": frame_ms, "cpu_at_least": cpu, "before_s": before, "after_s": after},
+            "selection": selection, **extra,
             "events": len(events), "windows": windows, "unlinked_frames": separate,
             "streams": streams.info, "warnings": sorted(warnings)}

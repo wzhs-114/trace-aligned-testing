@@ -1,0 +1,9 @@
+{
+  "requested": true,
+  "video_zero_us": 1000000,
+  "duration_s": 0.16,
+  "clock": [
+    {"mid_us": 1010000, "obs_ms": 10, "rtt_us": 1200},
+    {"mid_us": 1155000, "obs_ms": 155, "rtt_us": 1300}
+  ]
+}

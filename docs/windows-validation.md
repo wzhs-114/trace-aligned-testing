@@ -37,6 +37,29 @@ python -I -B tests/windows_smoke.py --out runs/warp-02 --mock-obs --with-usb
 - `--with-usb` requests a real Windows USB device-interface inventory and notification subscription. Device aliases last for one run. No device payload, serial number or model ID is written by this unfiltered watcher. An unchanged inventory tests the subscription lifecycle only.
 - Both switches are optional and independent. Neither enables system-wide USB transfer tracing or WPR.
 
+## 4. Check real Windows session meters using digital silence
+
+Use a Windows session with a working default playback device and a Python environment containing the [optional audio dependencies](../skills/trace-aligned-testing/references/optional-tools.md).
+
+```sh
+python -I -B tests/windows_audio_smoke.py --out runs/meter-01
+python -I -B tests/windows_audio_smoke.py --out runs/meter-02 --mock-obs
+```
+
+The test sends a zero-filled PCM buffer to its own short-lived playback session. It does not adjust any mixer setting. The runner monitors this process only, checks for at least ten valid readings, no missing peaks and none above the default threshold. A small nonzero meter floor can occur. The optional loopback test peer adds an estimated video clock without recording media. The saved report, independent replay and audio-only counts must agree.
+
+This checks the silent control. Use an independent known positive signal and a comparable quiet period during a separately authorized field test. It does not verify game ownership, a specific recording's content or feedback hardware.
+
+## 5. Exercise compatible provider code without opening devices
+
+Point to one or both [verified sources](../skills/trace-aligned-testing/references/optional-tools.md). This command needs no installed packages beyond Python. On other platforms omit `--haptictrace` because its upstream WASAPI module loads a Windows system library.
+
+```powershell
+python -I -B -S tests/provider_smoke.py --haptictrace "C:\Tools\HapticTrace" --audio-qa "C:\Tools\arknights-web-audio-qa"
+```
+
+The test calls the external rear-channel decoder on three synthetic blocks in each supported format. Only the middle block has rear activity. It checks both levels and the timestamp after replay. It also exercises both game profiles on synthetic process relationships, including an unrelated Qt renderer. Nothing is installed, linked persistently or sent to an output device.
+
 ## Interpreting a failure
 
 | Observation | Check first |

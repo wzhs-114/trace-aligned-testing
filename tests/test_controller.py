@@ -41,6 +41,15 @@ class Gamepad(unittest.TestCase):
             gamepad.run(SimpleNamespace(options={}))
         select.assert_not_called()
 
+    def test_input_selector_cannot_resolve_two_controllers_for_feedback(self):
+        pad = {"vendor_id": 0x054c, "product_id": 0x0ce6, "usage_page": 1, "usage": 5, "bus_type": 1}
+        hid = SimpleNamespace(enumerate=lambda *_: [pad, {**pad, "product_id": 0x0df2}])
+        with patch.dict(sys.modules, {"hid": hid}):
+            opts = {"usb_id": "054c:0ce6"}
+            self.assertTrue(gamepad.doctor(opts)["available"])
+            opts["collect"] = ("gamepad", "haptics")
+            self.assertFalse(gamepad.doctor(opts)["available"])
+
     def test_decoding_and_wraparound(self):
         report = packet(255, pressed=True)
         report[10] = 0x10

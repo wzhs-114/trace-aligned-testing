@@ -125,6 +125,34 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(events[1]["host_interval_us"], 40000)
         self.assertNotIn("presses_reconstructed_from_input", combined["warnings"])
 
+    def test_standalone_install_reviews_both_adapters_without_any_provider(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "test skill"
+            shutil.copytree(PACKAGE, fresh)
+            unavailable = str(Path(tmp) / "not installed")
+            env = {**os.environ, "TAT_HAPTICTRACE": unavailable, "TAT_AUDIO_QA": unavailable}
+            def call(*args):
+                return subprocess.run(
+                    [sys.executable, "-I", "-S", "-B", fresh / "scripts/capture.py", *args], cwd=tmp,
+                    env=env, text=True, encoding="utf-8", capture_output=True, timeout=12,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+            f = ROOT / "examples/feedback"
+            qa = ROOT / "examples/audio-qa"
+            summary = json.loads(call("review", f, "--json").stdout)
+            self.assertEqual(summary["review_s"], .07)
+            self.assertIn("synthetic_capture", summary["warnings"])
+            clip = json.loads(call("audio", qa, "--video-range", "0.05", "0.10", "--json").stdout)
+            self.assertEqual(clip["roles"]["web"]["above"], 2)
+            pad = json.loads(call("controller", f, "--window-ms", "40").stdout)
+            self.assertEqual(pad["events"][0]["nearby_haptics"]["max_left_peak"], .5)
+            doctor = call("doctor", "--collect", "audio,haptics", "--audio-profile", "endfield")
+            self.assertEqual(doctor.returncode, 1)
+            for item in json.loads(doctor.stdout).values():
+                self.assertFalse(item["available"])
+                self.assertIn("https://github.com/", item["source"])
+            self.assertEqual(list(Path(tmp).iterdir()), [fresh])
+
 
 if __name__ == "__main__":
     unittest.main()

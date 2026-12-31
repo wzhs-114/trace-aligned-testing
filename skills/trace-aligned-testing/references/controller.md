@@ -25,8 +25,9 @@ Reported input time is when the host read a report. A nearby output peak can bel
 | Did this model disconnect? | `usb` with `--usb-id` | Windows USB interface snapshots, arrivals and removals |
 | What button state was reported? | `gamepad` with `--allow-gamepad` | One wired DualSense or DualSense Edge gamepad interface |
 | Were input gaps near an interface change? | `usb,gamepad` | Two observations on one sampler clock |
+| Did the two feedback channels carry signal? | `haptics` with `--allow-haptics` | Optional HapticTrace engine, one compatible playback endpoint |
 
-Only live gamepad input needs the optional `hidapi` distribution, imported as `hid`, with HID bus type metadata. The implementation restricts reads to Sony's wired gamepad usage, 64-byte report ID 1. It does not collect generic HID devices, Bluetooth reports, keyboard text, bus payloads, microphone audio or actuator output. No output report is sent. The haptic comparison above needs an existing measured signal file.
+Only live gamepad input needs the optional `hidapi` distribution, imported as `hid`, with HID bus type metadata. Its reader accepts Sony's wired gamepad usage, 64-byte report ID 1. It never reads generic HID devices, Bluetooth reports, keyboard text or the feedback stream. No output report is sent. Feedback levels come from an independent source.
 
 ```sh
 python scripts/capture.py doctor --collect usb,gamepad --usb-id 054c:0ce6
@@ -38,3 +39,20 @@ Use `054c:0ce6` for DualSense and `054c:0df2` for DualSense Edge. Run the second
 If the gamepad reader fails after the ready signal, a paired USB watcher and the other selected sources stay active until the original stop time. Check `failed_us` and `gamepad_stopped_watch_continues` in the partial manifest. No further input is read after the disconnect. Start a new segment for reconnected input. Initial setup still requires a readable device. For a device absent at the start, use `usb` alone.
 
 The USB log contains run-local aliases. Model IDs are omitted unless a selector is in use. Serial numbers and raw interface links stay out of the CSV. `initial` means observed during inventory. An arrival or removal during enumeration supersedes snapshot membership for that interface. `usb_target_not_observed` means the target was never seen. Notification times are host observations, not electrical transition times. Keep system-wide USB tracing disabled when only controller-specific evidence is authorized.
+
+## Live feedback via HapticTrace
+
+Check [optional tool paths and versions](optional-tools.md). Use one wired DualSense and one active DualSense playback endpoint. Verify the device and the game's routing separately. The supported layout is four channels at 48 kHz, mask `0x33`, PCM16 or float32. A model selector applies to the input and connection watcher. It cannot prove ownership of a playback endpoint. Do not combine devices when the pairing is uncertain.
+
+```sh
+python scripts/capture.py doctor --collect haptics
+python scripts/capture.py record --collect haptics --allow-haptics --duration 10 --out runs/feedback-01
+python scripts/capture.py record --collect usb,gamepad,haptics --allow-gamepad --allow-haptics --duration 15 --out runs/pad-01
+python scripts/capture.py review runs/pad-01 --json
+python scripts/capture.py controller runs/pad-01 --window-ms 200
+```
+
+- The adapter invokes only HapticTrace's existing playback loopback and rear-channel decoder. No second HID reader, recorder, audio routing change or desktop program is started. The first two channels are discarded. Only block timing, status, frame count, device position and left/right RMS and peak levels are written. It saves no PCM. Use the original workbench for waveform capture.
+- Windows reports [the first frame's counter in 100 ns units](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer). The adapter relates this to the runner's measured native QPC origin and frequency. A discontinuity requires review. An invalid timestamp is excluded. A suspect QPC bridge blocks cross-source attribution.
+- `Ready` means the endpoint is open. An idle endpoint can yield no packets until a game action. Use a known positive action and a quiet control. No timed packets makes the run partial. Zero-valued packets have separate warnings. A `haptic_signal` marks a nonzero block after silence or a baseline, never a precise motor onset. Only complete blocks inside the measurement can seed windows. Read the coverage and inspect the raw rows before inferring an absence.
+- With a USB watcher active, loss of the haptic or input reader after startup leaves the watcher running for the requested period. Check the partial result and start a new segment after reconnect.

@@ -1,4 +1,4 @@
 interface:
   display_name: "Trace-Aligned Testing"
-  short_description: "Collect and align frames, process metrics, USB events and OBS"
+  short_description: "Align frame times, USB input, haptics and audio meters with OBS"
   default_prompt: "Use $trace-aligned-testing to select the minimum test signals, review existing evidence first, and find the intervals worth replaying."

@@ -42,6 +42,18 @@ python skills/trace-aligned-testing/scripts/capture.py controller examples/contr
 
 [这段合成输入](examples/controller)里，相邻两次主机读取隔了 **40 毫秒**。恢复时圆圈键已经按下，无法确定按下时刻，所以程序只计入另外两次能确认的按键。USB 观察期间没有收到移除通知。第二条命令还能检查按键附近的触觉块。这里没有录像时钟，报告只给采样时间。
 
+### 按键、触觉和声音都能对上吗？
+
+以下两条命令只读取合成记录。只装了 Skill 的用户可以把示例目录替换为自己的采集目录。
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py review examples/feedback
+python skills/trace-aligned-testing/scripts/capture.py audio examples/audio-qa --video-range 0.05 0.10
+```
+
+- [联录示例](examples/feedback)优先回看录像的 **0.115–0.185 秒**。主机在 0.140 秒读到按键，0.150 秒的触觉块有信号，同时网页会话峰值越过阈值。三路时间邻近，只能帮助定位。要判断实际震感和听感还需独立验证。
+- [音频调查台导出](examples/audio-qa)用录像秒数选取左闭右开区间。主会话两次采样有一次超过阈值，当时 Windows 静音开关已打开。网页会话两次都超过阈值。去掉时间限制还能看到一次缺测。加 `--json` 查看具体会话和行号。
+
 ## 只开这次用得上的采集器
 
 ```sh
@@ -49,13 +61,14 @@ python skills/trace-aligned-testing/scripts/capture.py doctor
 python skills/trace-aligned-testing/scripts/capture.py record --help
 ```
 
-`doctor` 检查本机可用接口，不启动采集。`record` 只加载 `--collect` 选中的模块。可以只看进程，也可以让多个采集器共用一次启停。录像、手柄输入和系统级跟踪需要明确授权，缺失的依赖不会自动安装。
+`doctor` 检查本机可用接口，不启动采集。`record` 只加载 `--collect` 选中的模块。可以只看进程，也可以让多个采集器共用一次启停。录像、手柄输入、触觉电平、音频会话和系统级跟踪需要明确授权，缺失的依赖不会自动安装。
 
 | 想弄清什么 | 可选模块 | 需要注意 |
 | --- | --- | --- |
 | 是游戏提交帧慢，还是录制掉帧？ | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x 采指定进程。进程统计包括 CPU、内存、I/O 和可用的 GPU 计数器。 |
 | 是否存在持续升温或降频？ | [hardware](skills/trace-aligned-testing/references/windows-metrics.md) | 只读已运行的 MSI Afterburner。传感器刷新速度和帧率不同。 |
-| 按键漏读、手柄掉线还是触觉异常？ | [gamepad + usb](skills/trace-aligned-testing/references/controller.md) | 有线 DualSense / Edge 输入需要 `hidapi`。插拔通知可独立采集。已有触觉块可离线复盘。 |
+| 按键漏读、手柄掉线还是触觉异常？ | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | 有线 DualSense / Edge 输入需要 `hidapi`。USB 插拔可独立观察。可选 HapticTrace 引擎读取左右触觉通道，只保存分块统计。 |
+| 哪一路音频仍有信号？ | [audio](skills/trace-aligned-testing/references/audio.md) | 可读指定进程的会话峰值、音量和静音状态。可选网页音频调查台适配器区分方舟和终末地的主程序与网页音频服务。 |
 | 需要分析 USB 传输、线程等待或文件访问？ | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | 两种 ETW 追踪都覆盖整机。ProcMon 使用已筛选的 CSV 导出。 |
 | 需要看见或听见那个瞬间？ | [obs](skills/trace-aligned-testing/references/obs.md) | 连接本机已运行的 OBS，要求 obs-websocket 5.5+ 和可选包 `websockets>=15`。已有录制不接管。 |
 
@@ -70,6 +83,17 @@ $skill-installer install https://github.com/wzhs-114/trace-aligned-testing/tree/
 ```
 
 手动安装只需将 [`skills/trace-aligned-testing`](skills/trace-aligned-testing) 目录复制到 `$CODEX_HOME/skills/`，通常是 `~/.codex/skills/`。如已有同名版本，先检查本地修改。列表没有刷新时重启 Codex。其他支持 Agent Skills 的宿主也可以使用这份独立目录。合成样例和测试留在仓库中。
+
+### 可选工具怎么接入
+
+普通离线复盘无需下载其他工程。实时触觉可以指定解压后的 [HapticTrace v0.2.0](https://github.com/wzhs-114/HapticTrace/releases/tag/v0.2.0) 根目录。实时音频计量需要 `pycaw`、`comtypes` 和 `psutil`。只测一个进程时无需网页音频工具，自动区分游戏与网页会话时另需[兼容版调查台源码](https://github.com/wzhs-114/arknights-web-audio-qa/tree/1ecc066362d4e21fbb70734663c9e14e0c95819f)。
+
+```powershell
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect haptics --haptictrace "C:\Tools\HapticTrace"
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect audio --audio-profile endfield --audio-qa "C:\Tools\arknights-web-audio-qa"
+```
+
+把示例路径换成本机目录，用装有相应依赖的同一个 Python 运行预检和采集。路径可以按次提供，或通过 [`link` 命令](skills/trace-aligned-testing/references/optional-tools.md)登记到个人目录。适配器会校验所用源码，跳过外部界面和音量控制。无需同时打开两个工作台。
 
 ### 装好后可以这样问
 

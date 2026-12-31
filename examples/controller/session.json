@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "synthetic": true,
   "state": "complete",
   "example": "Synthetic host read gap. No USB removal. Haptic blocks are a separate synthetic signal at 48000 Hz.",
   "measurement": {"start_us": 101000, "end_us": 197000},

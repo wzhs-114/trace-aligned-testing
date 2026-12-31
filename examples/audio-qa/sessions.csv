@@ -1,0 +1,5 @@
+t_s,id,role,pid,active,volume,muted,present
+1.000,1,game,21,1,0.5,0,1
+1.000,2,web,34,1,0.8,0,1
+1.050,1,game,21,1,0.5,1,1
+1.100,2,web,34,1,0,0,1

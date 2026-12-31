@@ -28,6 +28,18 @@ def _clock(folder, warnings):
     try:
         manifest = folder / "session.json"
         state = _metadata(manifest) if manifest.is_file() else {}
+        if "schema" in state:
+            # Native runs use the exact same evidence checks as review and audio.
+            from .review import _validate, _timebase
+            flags = set()
+            start, end = _validate(folder, state, flags)
+            clock = _timebase(folder, state, flags, start, end)
+            if "partial_session" in flags:
+                flags.add("input_session_interrupted")
+            if not clock:
+                flags.add("unusable_video_clock" if clocks else "no_video_clock")
+            warnings.extend(sorted(flags))
+            return clock
         if state.get("error") or state.get("state", "complete") != "complete":
             warnings.append("input_session_interrupted")
             raise ValueError("incomplete session")
@@ -137,6 +149,67 @@ def _nearby(blocks, starts, longest, tick, length):
             "max_right_peak": max(v[4] for v in portion)}, coverage
 
 
+def haptic_link_ok(manifest, warnings):
+    problems = {"qpc_clock_shift", "end_clock_unavailable", "haptic_clock_unreliable"}
+    collectors = manifest.get("collectors", {})
+    if not isinstance(collectors, dict):
+        raise ValueError("invalid haptic collector list")
+    collector = collectors.get("haptics", {})
+    if not isinstance(collector, dict):
+        raise ValueError("invalid haptic collector")
+    for data in (manifest, collector):
+        flags = data.get("warnings", [])
+        if not isinstance(flags, list) or any(not isinstance(flag, str) for flag in flags):
+            raise ValueError("invalid haptic warnings")
+    if (problems.intersection(manifest.get("warnings", []))
+            or problems.intersection(collector.get("warnings", []))):
+        return False
+    return not problems.intersection(warnings)
+
+
+def haptic_review(path, manifest, start, end, events, warnings):
+    """Bound haptic evidence to complete packets inside the selected measurement."""
+    rate = manifest.get("collectors", {}).get("haptics", {}).get("sample_rate_hz", 48000)
+    if rate != 48000:
+        raise ValueError("unsupported live haptic sample rate")
+    if not haptic_link_ok(manifest, warnings):
+        warnings.add("haptics_not_linked")
+        return {"linked": False}, []
+    blocks, missing, gaps = _blocks(path, rate)
+    if missing or gaps:
+        warnings.add("haptic_coverage_incomplete")
+    valid = [b for b in blocks if start <= b[0] and b[1] <= end]
+    active = None
+    nonzero = 0
+    for tick, limit, record, left, right, jump in valid:
+        on = bool(left or right)
+        nonzero += int(on)
+        if on and (not active or jump):
+            events.append(dict(source=path.name, record=record, t_us=tick, kind="haptic_signal",
+                               block_end_us=limit, left_peak=left, right_peak=right,
+                               baseline=active is None or jump))
+        active = on
+    if not valid:
+        warnings.add("no_haptic_blocks_in_measurement")
+    elif not nonzero:
+        warnings.add("no_nonzero_haptic_blocks_in_measurement")
+    return {"linked": True, "valid_blocks": len(valid), "nonzero_blocks": nonzero,
+            "missing_in_file": missing, "gaps_in_file": gaps, "sample_rate_hz": rate}, valid
+
+
+def haptic_context(blocks, windows):
+    if not blocks:
+        return
+    starts = [b[0] for b in blocks]
+    longest = max(b[1] - b[0] for b in blocks)
+    for win in windows:
+        summary, coverage = _nearby(blocks, starts, longest, win["start_us"],
+                                    win["end_us"] - win["start_us"])
+        win["haptic_coverage"] = coverage
+        if summary:
+            win["context"]["haptics_blocks.csv"] = {"rows": summary["blocks"], **summary}
+
+
 def review_controller(folder: Path, window_ms=200.0, rate=48000):
     """Read input.csv or signals/input.csv. No manual retyping or device access."""
     if (not math.isfinite(window_ms) or not 0 < window_ms <= 60_000
@@ -150,14 +223,22 @@ def review_controller(folder: Path, window_ms=200.0, rate=48000):
     clock = _clock(folder, warnings)
 
     haptics = data / "haptics_blocks.csv"
+    manifest = folder / "session.json"
+    if haptics.is_file() and manifest.is_file():
+        meta = _metadata(manifest)
+        if not haptic_link_ok(meta, warnings):
+            warnings.append("haptics_not_linked")
+            haptics = None
+        elif meta.get("collectors", {}).get("haptics", {}).get("sample_rate_hz", rate) != rate:
+            raise ValueError("use the recorded sample rate for haptic blocks")
     if data != folder and (data / "session.json").is_file():
         source = _metadata(data / "session.json")
         if source.get("error"):
             warnings.append("input_session_interrupted")
             clock = None
-        if haptics.is_file() and source.get("sample_rate_hz") not in (None, rate):
+        if haptics and haptics.is_file() and source.get("sample_rate_hz") not in (None, rate):
             raise ValueError("use the recorded sample rate for haptic blocks")
-    blocks, missing, gaps = _blocks(haptics, rate) if haptics.is_file() else ([], 0, 0)
+    blocks, missing, gaps = _blocks(haptics, rate) if haptics and haptics.is_file() else ([], 0, 0)
     if not blocks:
         warnings.append("no_haptic_blocks")
     if missing or gaps:
