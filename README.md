@@ -2,11 +2,83 @@
 
 [简体中文](README.zh-CN.md) · [Skill](skills/trace-aligned-testing/SKILL.md) · [Capture guide](skills/trace-aligned-testing/references/capture.md) · [Log formats](skills/trace-aligned-testing/references/alignment.md)
 
-**Find the moment in the recording that matches a spike in the log.** This Agent Skill helps a coding agent plan an on-device test, coordinate an existing recorder and sampler, and give a human the shortest useful set of intervals to review.
+**Reproduce a problem in game while your agent records the run and lines up the logs with the video.**
+
+You close the map ten times and the game stutters once. Which attempt was it, and what was the game process doing at the time? Here’s how to set up that test in Codex.
+
+> Use $trace-aligned-testing to record the game with OBS and log frame times and resource usage for the game process. Let me know when you're ready. I'll open and close the map a few times.
+
+The agent checks which tools are available, confirms what to record, then starts recording and sampling in one run. When you get the cue, play as usual. You can keep the game in focus and the numbers off the screen. Afterward, the agent points you to short stretches of video and the matching log rows so you can compare a hitch with a smooth map close.
+
+For a missed button press, compare controller input, USB disconnects and haptic signals. If a web page still plays sound after you mute the game, check the two audio sessions separately. For a temperature check, log GPU temperature alone.
+
+Live capture primarily targets Windows. Video is optional, and you can review existing logs offline.
+
+## Install the skill
+
+In Codex, ask the built-in installer to fetch the skill directory.
+
+```text
+$skill-installer install https://github.com/wzhs-114/trace-aligned-testing/tree/main/skills/trace-aligned-testing
+```
+
+For a manual install, copy [`skills/trace-aligned-testing`](skills/trace-aligned-testing) into `$CODEX_HOME/skills/` (typically `~/.codex/skills/`). Check for an existing copy before replacing anything. Restart Codex if the skill list has not refreshed. Other Agent Skills hosts can use the same self-contained directory. The example inputs and tests stay in the repository.
+
+### Other ways to use the skill
+
+> Use $trace-aligned-testing to review this recording and frame-time log. Which seconds should I replay? What evidence is missing?
+
+> Use $trace-aligned-testing to plan a comparison that checks whether recording affects frame pacing. Give me the plan only.
+
+> Use $trace-aligned-testing to add a single start/stop action to my controller logger and OBS. Keep partial results if the recorder disconnects.
+
+## Select only the sources you need
+
+**Capture in the background by default.** The agent uses CLI output, logs or read-only interfaces and preserves game focus and existing display settings. Open a monitor window or overlay only on explicit request. For authorized recordings, use the background OBS connection and align the data by time. No on-screen telemetry is required.
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py doctor
+python skills/trace-aligned-testing/scripts/capture.py record --help
+```
+
+`doctor` checks local capabilities without starting a recording. `record` loads only the named collectors. You can sample one process or coordinate multiple sources. Recording, controller input, feedback levels, session meters and system-wide traces require explicit permission. No dependencies are installed automatically.
+
+| Question | Sources | Requirements and scope |
+| --- | --- | --- |
+| Slow game frames or a recording hitch? | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x for one rendering PID. CPU, memory, I/O and available GPU counters for the same process. |
+| Heat, clocks or power over time? | [hardware](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors) | Read the current RTSS panel first. Check a running MSI Afterburner if preflight cannot find the requested readings. Sensor cadence can be much slower than frames. |
+| Missed button, disconnect or haptic issue? | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | Wired DualSense / Edge input with `hidapi`. USB notices are independent. Optional HapticTrace integration reads left and right feedback levels. |
+| Which audio session carried signal? | [audio](skills/trace-aligned-testing/references/audio.md) | Inspect peak, volume and mute per target session. Optional game profiles distinguish the main process and its web audio service. |
+| USB transfers, thread waits or file operations? | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | Both ETW modes are system-wide. The ProcMon adapter takes a filtered CSV export. |
+| What was visible or audible? | [obs](skills/trace-aligned-testing/references/obs.md) | A running local OBS with obs-websocket 5.5+ and optional `websockets>=15`. Existing recordings are left alone. |
+
+Live capture primarily targets Windows. Read the [runner guide](skills/trace-aligned-testing/references/runner.md) before recording. Wait for `Ready`. Keep the raw signals and `session.json`. The first pass writes `review.json` and later reviews can use different thresholds. Keep run folders, real media and raw ETL files private.
+
+### Can RTSS alone log GPU temperature?
+
+Yes, when the running OverlayEditor plugin publishes a recognized temperature reading to shared memory. The in-game overlay can stay hidden while that feed is active. Check actual readings first. Capture uses a single source for the entire segment.
+
+```sh
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c
+python skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-require gpu_temp_c --duration 15 --out runs/thermal-01
+```
+
+Check `source`, `metrics` and any `fallback` reason. Add `--hardware-source rtss` to both commands to insist on RTSS. The bundled PresentMon console has its own availability check. The skill ships no monitors, drivers or layouts and never launches or configures them. See the [setup checks and upstream downloads](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors).
+
+### Optional integrations
+
+Offline reviews work without external projects. For live feedback select an extracted [HapticTrace v0.2.0](https://github.com/wzhs-114/HapticTrace/releases/tag/v0.2.0) directory. Live audio metering uses `pycaw`, `comtypes` and `psutil`. Only the optional game profiles need the [verified Web Audio QA checkout](https://github.com/wzhs-114/arknights-web-audio-qa/tree/1ecc066362d4e21fbb70734663c9e14e0c95819f).
+
+```powershell
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect haptics --haptictrace "C:\Tools\HapticTrace"
+python skills/trace-aligned-testing/scripts/capture.py doctor --collect audio --audio-profile endfield --audio-qa "C:\Tools\arknights-web-audio-qa"
+```
+
+Replace the example paths and use the same prepared interpreter to check and record. Supply paths per invocation or use [`link`](skills/trace-aligned-testing/references/optional-tools.md) to remember verified roots locally. The adapters check the selected sources, skip external workbench interfaces and leave mixer settings alone.
+
+## Offline example · Match slow frames to video time
 
 ![Three synthetic slow frames at 8.40, 8.62 and 18.25 seconds result in two review windows totaling 4.22 seconds.](docs/review-windows.svg)
-
-## Try the example
 
 Run this from the repository root with Python 3.10 or later. The example uses only the standard library and synthetic data. You can try it without OBS, an account or a video file.
 
@@ -52,73 +124,11 @@ python skills/trace-aligned-testing/scripts/capture.py audio examples/audio-qa -
 - In the [combined example](examples/feedback), review **0.115–0.185 s**. The host reads a button at 0.140 s. A feedback block and a web session meter both show activity at 0.150 s. This is a lead for a control, with no claim about actuator motion or audibility.
 - In the [Web Audio QA export](examples/audio-qa), the start is inclusive and the end exclusive. The muted main session exceeds the threshold in one of two readings. The web service exceeds it in both. Omit the range to see a missing observation. Add `--json` for per-session counts and record locators.
 
-## Select only the sources you need
+## Use your own data
 
-**Capture in the background by default.** The agent uses CLI output, logs or read-only interfaces and preserves game focus and existing display settings. Open a monitor window or overlay only on explicit request. For authorized recordings, use the background OBS connection and align the data by time. No on-screen telemetry is required.
-
-```sh
-python skills/trace-aligned-testing/scripts/capture.py doctor
-python skills/trace-aligned-testing/scripts/capture.py record --help
-```
-
-`doctor` checks local capabilities without starting a recording. `record` loads only the named collectors. You can sample one process or coordinate multiple sources. Recording, controller input, feedback levels, session meters and system-wide traces require explicit permission. No dependencies are installed automatically.
-
-| Question | Sources | Requirements and scope |
-| --- | --- | --- |
-| Slow game frames or a recording hitch? | [frames](skills/trace-aligned-testing/references/frames.md) + [process](skills/trace-aligned-testing/references/windows-metrics.md) | PresentMon 2.x for one rendering PID. CPU, memory, I/O and available GPU counters for the same process. |
-| Heat, clocks or power over time? | [hardware](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors) | Read the current RTSS panel first. Check a running MSI Afterburner if preflight cannot find the requested readings. Sensor cadence can be much slower than frames. |
-| Missed button, disconnect or haptic issue? | [gamepad + usb + haptics](skills/trace-aligned-testing/references/controller.md) | Wired DualSense / Edge input with `hidapi`. USB notices are independent. Optional HapticTrace integration reads left and right feedback levels. |
-| Which audio session carried signal? | [audio](skills/trace-aligned-testing/references/audio.md) | Inspect peak, volume and mute per target session. Optional game profiles distinguish the main process and its web audio service. |
-| USB transfers, thread waits or file operations? | [usbtrace](skills/trace-aligned-testing/references/usb-trace.md) · [wpr / ProcMon](skills/trace-aligned-testing/references/system-traces.md) | Both ETW modes are system-wide. The ProcMon adapter takes a filtered CSV export. |
-| What was visible or audible? | [obs](skills/trace-aligned-testing/references/obs.md) | A running local OBS with obs-websocket 5.5+ and optional `websockets>=15`. Existing recordings are left alone. |
-
-Live capture primarily targets Windows. Read the [runner guide](skills/trace-aligned-testing/references/runner.md) before recording. Wait for `Ready`. Keep the raw signals and `session.json`. The first pass writes `review.json` and later reviews can use different thresholds. Keep run folders, real media and raw ETL files private.
-
-### Can RTSS alone log GPU temperature?
-
-Yes, when the running OverlayEditor plugin publishes a recognized temperature reading to shared memory. The in-game overlay can stay hidden while that feed is active. Check actual readings first. Capture uses a single source for the entire segment.
-
-```sh
-python skills/trace-aligned-testing/scripts/capture.py doctor --collect hardware --hardware-require gpu_temp_c
-python skills/trace-aligned-testing/scripts/capture.py record --collect hardware --hardware-require gpu_temp_c --duration 15 --out runs/thermal-01
-```
-
-Check `source`, `metrics` and any `fallback` reason. Add `--hardware-source rtss` to both commands to insist on RTSS. The bundled PresentMon console has its own availability check. The skill ships no monitors, drivers or layouts and never launches or configures them. See the [setup checks and upstream downloads](skills/trace-aligned-testing/references/windows-metrics.md#hardware-sensors).
-
-## Install the skill
-
-In Codex, ask the built-in installer to fetch the skill directory.
-
-```text
-$skill-installer install https://github.com/wzhs-114/trace-aligned-testing/tree/main/skills/trace-aligned-testing
-```
-
-For a manual install, copy [`skills/trace-aligned-testing`](skills/trace-aligned-testing) into `$CODEX_HOME/skills/` (typically `~/.codex/skills/`). Check for an existing copy before replacing anything. Restart Codex if the skill list has not refreshed. Other Agent Skills hosts can use the same self-contained directory. The example inputs and tests stay in the repository.
-
-### Optional integrations
-
-Offline reviews work without external projects. For live feedback select an extracted [HapticTrace v0.2.0](https://github.com/wzhs-114/HapticTrace/releases/tag/v0.2.0) directory. Live audio metering uses `pycaw`, `comtypes` and `psutil`. Only the optional game profiles need the [verified Web Audio QA checkout](https://github.com/wzhs-114/arknights-web-audio-qa/tree/1ecc066362d4e21fbb70734663c9e14e0c95819f).
-
-```powershell
-python skills/trace-aligned-testing/scripts/capture.py doctor --collect haptics --haptictrace "C:\Tools\HapticTrace"
-python skills/trace-aligned-testing/scripts/capture.py doctor --collect audio --audio-profile endfield --audio-qa "C:\Tools\arknights-web-audio-qa"
-```
-
-Replace the example paths and use the same prepared interpreter to check and record. Supply paths per invocation or use [`link`](skills/trace-aligned-testing/references/optional-tools.md) to remember verified roots locally. The adapters check the selected sources, skip external workbench interfaces and leave mixer settings alone.
-
-### Three ways to ask
-
-> **Review existing evidence** — Use $trace-aligned-testing on this recording and frame-time log. Find the shortest intervals I should replay. Tell me which claims still need a control.
-
-> **Design a run** — Use $trace-aligned-testing to test whether recording changes frame pacing. Give me the smallest useful comparison and a short operator card. Planning only.
-
-> **Connect an existing sampler** — Use $trace-aligned-testing to add a single start/stop action to my current recorder and controller logger. Preserve partial results if the recorder disconnects. Do not start a live recording.
-
-The skill guides the agent through existing capture interfaces. The included [command-line tool](skills/trace-aligned-testing/scripts/align.py) is offline. It reads a clock and a CSV, prints a report and leaves the originals alone. No OBS credentials, network calls, capture driver or automatic device control are involved in running it.
+The included [command-line tool](skills/trace-aligned-testing/scripts/align.py) is offline. It reads a clock and a CSV, prints a report and leaves the originals alone. No OBS credentials, network calls, capture driver or automatic device control are involved in running it.
 
 If your project already queries OBS, the optional [AnchorLog](skills/trace-aligned-testing/scripts/anchors.py) adapter can write a clock CSV as the capture runs. The host keeps control over connection, recording and segment changes. See the [integration example](skills/trace-aligned-testing/references/capture.md#optional-python-adapter).
-
-## Use your own data
 
 Each recording segment needs time anchors and a log on the same monotonic clock. Use an existing `sync.json`, `recording.json` or normalized clock CSV. The following example shows microsecond input events, including events outside the clip.
 
